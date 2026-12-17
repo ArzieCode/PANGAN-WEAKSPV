@@ -1,0 +1,3160 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Atlas Harga Pangan Indonesia — PIHPS &amp; BPS 2025</title>
+    <meta
+      name="description"
+      content="Dashboard visualisasi editorial harga pangan konsumen (PIHPS), harga produsen (BPS 2025), dan analisis klaim berita berbasis file CSV."
+    />
+    <meta property="og:title" content="Atlas Harga Pangan Indonesia — PIHPS &amp; BPS 2025" />
+    <meta
+      property="og:description"
+      content="Dashboard visualisasi editorial harga pangan konsumen (PIHPS), harga produsen (BPS 2025), dan analisis klaim berita berbasis file CSV."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Fonts: Playfair Display (editorial serif), Inter (body), JetBrains Mono (tabular data) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Plotly.js from CDN -->
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" crossorigin="anonymous"></script>
+
+    <style>
+      :root {
+        --bg-canvas: #f7f5ef;
+        --bg-surface: #fffdf8;
+        --bg-surface-muted: #eeebe2;
+        --bg-header: rgba(247, 245, 239, 0.92);
+        --text-primary: #18181b;
+        --text-secondary: #44403c;
+        --text-muted: #78716c;
+        --border-hairline: rgba(24, 24, 27, 0.11);
+        --border-strong: rgba(24, 24, 27, 0.22);
+        --accent-yellow: #ffcc00;
+        --accent-yellow-ink: #141416;
+        --charcoal: #141416;
+        --heatmap-empty: #d4d4d8;
+        --shadow-card: 0 1px 3px rgba(24, 24, 27, 0.05);
+        --color-beras: #2563eb;
+        --color-bawang: #ea580c;
+        --color-cabai: #dc2626;
+        --color-national: #18181b;
+        --font-serif: 'Playfair Display', Georgia, serif;
+        --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      }
+
+      html.dark {
+        --bg-canvas: #121214;
+        --bg-surface: #1b1b1f;
+        --bg-surface-muted: #242429;
+        --bg-header: rgba(18, 18, 20, 0.92);
+        --text-primary: #f5f3ed;
+        --text-secondary: #d6d3cd;
+        --text-muted: #9ca3af;
+        --border-hairline: rgba(255, 255, 255, 0.1);
+        --border-strong: rgba(255, 255, 255, 0.22);
+        --heatmap-empty: #3f3f46;
+        --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.32);
+        --color-beras: #3b82f6;
+        --color-bawang: #f97316;
+        --color-cabai: #ef4444;
+        --color-national: #f5f3ed;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        background-color: var(--bg-canvas);
+        color: var(--text-primary);
+        font-family: var(--font-sans);
+        font-size: 15px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+        transition: background-color 0.2s ease, color 0.2s ease;
+      }
+
+      .tabular-nums {
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Sticky Top Bar (3-zone contract) */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        background-color: var(--bg-header);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .topbar-inner {
+        max-width: 1320px;
+        margin: 0 auto;
+        padding: 12px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 32px;
+      }
+
+      .brand-wordmark {
+        font-family: var(--font-serif);
+        font-size: 1.125rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        color: var(--text-primary);
+        text-decoration: none;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .topbar-nav {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .topbar-nav::-webkit-scrollbar {
+        display: none;
+      }
+
+      .topbar-link {
+        color: var(--text-secondary);
+        text-decoration: none;
+        font-size: 0.875rem;
+        font-weight: 500;
+        white-space: nowrap;
+        flex-shrink: 0;
+        padding: 4px 0;
+        border-bottom: 2px solid transparent;
+        transition: color 0.16s ease, border-color 0.16s ease;
+      }
+
+      .topbar-link:hover {
+        color: var(--text-primary);
+        border-bottom-color: var(--accent-yellow);
+      }
+
+      .topbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-shrink: 0;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        font-family: var(--font-sans);
+        font-size: 0.875rem;
+        font-weight: 600;
+        line-height: 1;
+        padding: 10px 18px;
+        min-height: 40px;
+        border-radius: 6px;
+        border: 1px solid var(--border-strong);
+        background-color: var(--bg-surface);
+        color: var(--text-primary);
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+      }
+
+      .btn:hover:not(:disabled) {
+        border-color: var(--text-primary);
+      }
+
+      .btn:focus-visible,
+      .tab-btn:focus-visible,
+      select:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--accent-yellow);
+        outline-offset: 2px;
+      }
+
+      .btn:disabled {
+        opacity: 0.48;
+        cursor: not-allowed;
+      }
+
+      .btn-primary {
+        background-color: var(--accent-yellow);
+        color: var(--accent-yellow-ink);
+        border-color: var(--accent-yellow);
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background-color: #eab308;
+        border-color: #eab308;
+      }
+
+      .btn-icon {
+        padding: 8px 12px;
+        font-weight: 500;
+      }
+
+      /* Fullscreen Editorial Hero */
+      .hero {
+        position: relative;
+        min-height: calc(100vh - 65px);
+        min-height: calc(100svh - 65px);
+        display: flex;
+        align-items: flex-end;
+        background-color: #141416;
+        color: #f7f5ef;
+        overflow: hidden;
+      }
+
+      .hero-media {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(135deg, #17261c 0%, #141416 55%, #2b2314 100%);
+      }
+
+      .hero-media img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .hero-scrim {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          to top,
+          rgba(16, 16, 18, 0.94) 0%,
+          rgba(16, 16, 18, 0.68) 46%,
+          rgba(16, 16, 18, 0.34) 100%
+        );
+      }
+
+      .hero-credit {
+        position: absolute;
+        top: 18px;
+        right: 24px;
+        z-index: 3;
+        font-size: 0.75rem;
+        color: rgba(247, 245, 239, 0.82);
+        background: rgba(16, 16, 18, 0.58);
+        padding: 4px 10px;
+        border-radius: 4px;
+      }
+
+      .hero-content {
+        position: relative;
+        z-index: 2;
+        width: 100%;
+        max-width: 1320px;
+        margin: 0 auto;
+        padding: 56px 24px 48px;
+        display: grid;
+        grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);
+        gap: 40px;
+        align-items: end;
+      }
+
+      .hero-kicker {
+        font-size: 0.8125rem;
+        letter-spacing: 0.08em;
+        color: #e7e2d4;
+        margin: 0 0 12px;
+      }
+
+      .hero-title {
+        font-family: var(--font-serif);
+        font-size: clamp(2.25rem, 4.4vw, 3.85rem);
+        font-weight: 700;
+        line-height: 1.08;
+        letter-spacing: -0.02em;
+        margin: 0;
+        color: #ffffff;
+        text-wrap: balance;
+      }
+
+      .yellow-rule {
+        width: 84px;
+        height: 3px;
+        background-color: var(--accent-yellow);
+        margin: 20px 0;
+      }
+
+      .hero-subtitle {
+        font-size: 1.0625rem;
+        line-height: 1.65;
+        color: rgba(245, 243, 237, 0.9);
+        max-width: 60ch;
+        margin: 0 0 24px;
+      }
+
+      .hero-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        font-size: 0.875rem;
+        color: rgba(245, 243, 237, 0.88);
+      }
+
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .swatch {
+        width: 12px;
+        height: 12px;
+        border-radius: 2px;
+        display: inline-block;
+        flex-shrink: 0;
+      }
+
+      /* CSV Upload Panel inside Hero */
+      .upload-panel {
+        background-color: rgba(20, 20, 22, 0.88);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 8px;
+        padding: 24px;
+        backdrop-filter: blur(12px);
+      }
+
+      .upload-panel-title {
+        font-family: var(--font-serif);
+        font-size: 1.25rem;
+        font-weight: 600;
+        margin: 0 0 6px;
+        color: #ffffff;
+      }
+
+      .upload-panel-desc {
+        font-size: 0.875rem;
+        color: rgba(245, 243, 237, 0.78);
+        margin: 0 0 16px;
+      }
+
+      .dropzone {
+        border: 1.5px dashed rgba(255, 204, 0, 0.65);
+        border-radius: 6px;
+        padding: 20px 16px;
+        text-align: center;
+        cursor: pointer;
+        background-color: rgba(255, 204, 0, 0.05);
+        transition: background-color 0.18s ease, border-color 0.18s ease;
+      }
+
+      .dropzone:hover,
+      .dropzone.drag-over {
+        background-color: rgba(255, 204, 0, 0.14);
+        border-color: var(--accent-yellow);
+      }
+
+      .dropzone strong {
+        display: block;
+        color: #ffffff;
+        font-size: 0.9375rem;
+        margin-bottom: 4px;
+      }
+
+      .dropzone span {
+        display: block;
+        font-size: 0.8125rem;
+        color: rgba(245, 243, 237, 0.74);
+      }
+
+      .file-status-list {
+        margin-top: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .file-status-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 10px;
+        border-radius: 4px;
+        background-color: rgba(255, 255, 255, 0.05);
+        font-size: 0.8125rem;
+      }
+
+      .file-status-name {
+        font-family: var(--font-mono);
+        color: #f5f3ed;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .file-status-meta {
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .file-status-loaded {
+        color: #ffcc00;
+      }
+
+      .file-status-missing {
+        color: rgba(245, 243, 237, 0.56);
+      }
+
+      .upload-footer-actions {
+        margin-top: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      /* Main Editorial Workspace */
+      .main-container {
+        max-width: 1320px;
+        margin: 0 auto;
+        padding: 40px 24px 80px;
+      }
+
+      .upload-feedback {
+        margin-bottom: 24px;
+        padding: 12px 16px;
+        border-radius: 6px;
+        border: 1px solid var(--border-hairline);
+        background-color: var(--bg-surface);
+        font-size: 0.875rem;
+        color: var(--text-secondary);
+        display: none;
+      }
+
+      .upload-feedback.visible {
+        display: block;
+      }
+
+      /* Tab Navigation Rail */
+      .tabs-bar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        border-bottom: 1px solid var(--border-hairline);
+        margin-bottom: 32px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .tabs-bar::-webkit-scrollbar {
+        display: none;
+      }
+
+      .tab-btn {
+        appearance: none;
+        background: transparent;
+        border: none;
+        border-bottom: 3px solid transparent;
+        color: var(--text-muted);
+        font-family: var(--font-sans);
+        font-size: 0.9375rem;
+        font-weight: 600;
+        padding: 12px 16px;
+        min-height: 44px;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: color 0.16s ease, border-color 0.16s ease;
+      }
+
+      .tab-btn:hover {
+        color: var(--text-primary);
+      }
+
+      .tab-btn.active {
+        color: var(--text-primary);
+        border-bottom-color: var(--accent-yellow);
+      }
+
+      /* Topic Strip Photo (220px tall) */
+      .topic-strip {
+        position: relative;
+        height: 220px;
+        border-radius: 8px;
+        overflow: hidden;
+        margin-bottom: 28px;
+        background: linear-gradient(120deg, #1f2937 0%, #141416 65%, #3a2e16 100%);
+        border: 1px solid var(--border-hairline);
+      }
+
+      .topic-strip.theme-beras {
+        background: linear-gradient(120deg, #132a1e 0%, #141416 60%, #1e3a5f 100%);
+      }
+      .topic-strip.theme-bawang {
+        background: linear-gradient(120deg, #331910 0%, #141416 60%, #5c280b 100%);
+      }
+      .topic-strip.theme-cabai {
+        background: linear-gradient(120deg, #3b1214 0%, #141416 60%, #681717 100%);
+      }
+      .topic-strip.theme-pasar {
+        background: linear-gradient(120deg, #27221b 0%, #141416 60%, #44381e 100%);
+      }
+
+      .topic-strip img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .topic-strip-scrim {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          to top,
+          rgba(16, 16, 18, 0.9) 0%,
+          rgba(16, 16, 18, 0.45) 55%,
+          rgba(16, 16, 18, 0.2) 100%
+        );
+      }
+
+      .topic-strip-content {
+        position: relative;
+        z-index: 2;
+        height: 100%;
+        padding: 24px 28px;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+      }
+
+      .topic-strip-title {
+        font-family: var(--font-serif);
+        font-size: clamp(1.5rem, 2.5vw, 2.125rem);
+        font-weight: 700;
+        color: #ffffff;
+        margin: 0;
+        line-height: 1.15;
+        text-wrap: balance;
+      }
+
+      .topic-strip-rule {
+        width: 56px;
+        height: 2px;
+        background-color: var(--accent-yellow);
+        margin: 10px 0 8px;
+      }
+
+      .topic-strip-sub {
+        font-size: 0.9375rem;
+        color: rgba(245, 243, 237, 0.88);
+        margin: 0;
+        max-width: 70ch;
+      }
+
+      .topic-strip-credit {
+        position: absolute;
+        top: 14px;
+        right: 16px;
+        z-index: 3;
+        font-size: 0.75rem;
+        color: rgba(247, 245, 239, 0.85);
+        background: rgba(16, 16, 18, 0.58);
+        padding: 3px 9px;
+        border-radius: 4px;
+      }
+
+      /* Tab Controls Bar */
+      .tab-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 20px 24px;
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-radius: 8px;
+        box-shadow: var(--shadow-card);
+        margin-bottom: 28px;
+      }
+
+      .controls-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 20px;
+        flex: 1 1 auto;
+      }
+
+      .control-field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 180px;
+      }
+
+      .control-label {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--text-secondary);
+      }
+
+      .control-select,
+      .control-input {
+        font-family: var(--font-sans);
+        font-size: 0.875rem;
+        min-height: 40px;
+        padding: 8px 12px;
+        border-radius: 6px;
+        border: 1px solid var(--border-strong);
+        background-color: var(--bg-canvas);
+        color: var(--text-primary);
+      }
+
+      .control-range {
+        width: 260px;
+        accent-color: var(--accent-yellow);
+        cursor: pointer;
+      }
+
+      .segmented-group {
+        display: inline-flex;
+        padding: 3px;
+        background-color: var(--bg-surface-muted);
+        border-radius: 6px;
+        border: 1px solid var(--border-hairline);
+      }
+
+      .segmented-btn {
+        border: none;
+        background: transparent;
+        color: var(--text-secondary);
+        font-family: var(--font-sans);
+        font-size: 0.8125rem;
+        font-weight: 600;
+        padding: 7px 14px;
+        border-radius: 4px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 0.15s ease, color 0.15s ease;
+      }
+
+      .segmented-btn.active {
+        background-color: var(--bg-surface);
+        color: var(--text-primary);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+      }
+
+      /* Multi-province selector */
+      .province-picker {
+        width: 100%;
+        border-top: 1px solid var(--border-hairline);
+        padding-top: 16px;
+        margin-top: 4px;
+      }
+
+      .province-picker-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 10px;
+      }
+
+      .province-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+        gap: 6px 12px;
+        max-height: 170px;
+        overflow-y: auto;
+        padding: 10px 12px;
+        border: 1px solid var(--border-hairline);
+        border-radius: 6px;
+        background-color: var(--bg-canvas);
+      }
+
+      .province-checkbox {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.8125rem;
+        color: var(--text-primary);
+        cursor: pointer;
+        padding: 3px 0;
+      }
+
+      .province-checkbox input {
+        accent-color: var(--accent-yellow);
+        width: 15px;
+        height: 15px;
+        cursor: pointer;
+      }
+
+      /* Plain Chart Card (strictly plain surface, no background photos) */
+      .chart-card {
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-radius: 8px;
+        padding: 28px;
+        box-shadow: var(--shadow-card);
+        margin-bottom: 28px;
+      }
+
+      .chart-card-head {
+        margin-bottom: 18px;
+      }
+
+      .chart-title {
+        font-family: var(--font-serif);
+        font-size: 1.375rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        margin: 0 0 6px;
+        line-height: 1.25;
+        text-wrap: balance;
+      }
+
+      .chart-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.8125rem;
+        color: var(--text-muted);
+      }
+
+      .chart-plot {
+        width: 100%;
+        min-height: 430px;
+      }
+
+      .chart-plot-tall {
+        min-height: 680px;
+      }
+
+      .chart-limitation {
+        margin: 16px 0 0;
+        padding-top: 14px;
+        border-top: 1px solid var(--border-hairline);
+        font-size: 0.8125rem;
+        color: var(--text-secondary);
+        line-height: 1.55;
+      }
+
+      .chart-grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 24px;
+      }
+
+      /* Notice & Empty States */
+      .editorial-notice {
+        padding: 20px 24px;
+        border-radius: 8px;
+        border: 1px solid var(--border-strong);
+        background-color: var(--bg-surface);
+        margin-bottom: 24px;
+      }
+
+      .editorial-notice-title {
+        font-family: var(--font-serif);
+        font-size: 1.125rem;
+        font-weight: 600;
+        margin: 0 0 6px;
+        color: var(--text-primary);
+      }
+
+      .editorial-notice p {
+        margin: 0;
+        font-size: 0.9375rem;
+        color: var(--text-secondary);
+      }
+
+      .empty-state {
+        padding: 52px 24px;
+        text-align: center;
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-radius: 8px;
+      }
+
+      .empty-state h3 {
+        font-family: var(--font-serif);
+        font-size: 1.375rem;
+        margin: 0 0 8px;
+        color: var(--text-primary);
+      }
+
+      .empty-state p {
+        margin: 0 auto 20px;
+        max-width: 56ch;
+        color: var(--text-secondary);
+        font-size: 0.9375rem;
+      }
+
+      /* Data Table for inspection / news / missing list */
+      .table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--border-hairline);
+        border-radius: 6px;
+        margin-top: 16px;
+      }
+
+      table.data-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.8125rem;
+      }
+
+      table.data-table th,
+      table.data-table td {
+        padding: 10px 14px;
+        text-align: left;
+        border-bottom: 1px solid var(--border-hairline);
+        vertical-align: top;
+      }
+
+      table.data-table th {
+        font-weight: 600;
+        color: var(--text-secondary);
+        background-color: var(--bg-surface-muted);
+        white-space: nowrap;
+      }
+
+      table.data-table td.num,
+      table.data-table th.num {
+        text-align: right;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      @keyframes fadeSlideIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      /* Scroll Reveal */
+      .fade-in-section {
+        animation: fadeSlideIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        .fade-in-section {
+          animation: none;
+        }
+      }
+
+      /* Footer */
+      .site-footer {
+        border-top: 1px solid var(--border-hairline);
+        padding: 28px 24px;
+        max-width: 1320px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        font-size: 0.8125rem;
+        color: var(--text-muted);
+      }
+
+      /* Responsive Adjustments */
+      @media (max-width: 980px) {
+        .hero-content {
+          grid-template-columns: 1fr;
+          gap: 28px;
+          padding-top: 72px;
+        }
+        .chart-grid-2 {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 680px) {
+        .topbar-nav {
+          display: none;
+        }
+        .topbar-inner {
+          padding: 10px 16px;
+          gap: 12px;
+        }
+        .main-container {
+          padding: 28px 16px 64px;
+        }
+        .chart-card {
+          padding: 18px;
+        }
+        .tab-toolbar {
+          padding: 16px;
+        }
+        .topic-strip {
+          height: 190px;
+        }
+        .topic-strip-content {
+          padding: 18px;
+        }
+        .btn {
+          min-height: 44px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Top Bar (3-zone contract: Wordmark — Nav Links — Primary Action) -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="#top" class="brand-wordmark">Atlas Harga Pangan</a>
+
+        <nav class="topbar-nav" aria-label="Navigasi utama">
+          <a href="#unggah" class="topbar-link">Unggah CSV</a>
+          <a href="#ruang-kerja" class="topbar-link" data-jump-tab="nasional">Tren Nasional</a>
+          <a href="#ruang-kerja" class="topbar-link" data-jump-tab="bps-pihps">BPS vs PIHPS</a>
+          <a href="#ruang-kerja" class="topbar-link" data-jump-tab="berita">Klaim Berita</a>
+        </nav>
+
+        <div class="topbar-actions">
+          <button
+            type="button"
+            id="themeToggleBtn"
+            class="btn btn-icon"
+            aria-label="Ganti mode terang atau gelap"
+          >
+            Mode Gelap
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Fullscreen Editorial Hero -->
+    <section id="top" class="hero">
+      <div class="hero-media" id="heroMedia">
+        <img id="heroImg" alt="Lanskap sawah terasering pertanian Indonesia" referrerpolicy="no-referrer" />
+      </div>
+      <div class="hero-scrim" aria-hidden="true"></div>
+      <div class="hero-credit" id="heroCredit"></div>
+
+      <div class="hero-content">
+        <div>
+          <p class="hero-kicker">Dokumenter Data Pangan Indonesia · PIHPS &amp; BPS 2025</p>
+          <h1 class="hero-title">Jejak Harga Pangan dari Ladang ke Pasar</h1>
+          <div class="yellow-rule" aria-hidden="true"></div>
+          <p class="hero-subtitle">
+            Eksplorasi visual data pengamatan harga konsumen PIHPS, harga produsen BPS 2025,
+            perbandingan antarprovinsi, serta verifikasi klaim pemberitaan langsung dari berkas CSV
+            Anda tanpa interpolasi maupun estimasi tambahan.
+          </p>
+          <div class="hero-legend" aria-label="Kode warna komoditas">
+            <span class="legend-item">
+              <span class="swatch" style="background-color: #2563eb"></span>
+              <span>Beras</span>
+            </span>
+            <span class="legend-item">
+              <span class="swatch" style="background-color: #ea580c"></span>
+              <span>Bawang merah</span>
+            </span>
+            <span class="legend-item">
+              <span class="swatch" style="background-color: #dc2626"></span>
+              <span>Cabai rawit merah / Cabai rawit</span>
+            </span>
+          </div>
+        </div>
+
+        <aside id="unggah" class="upload-panel" aria-label="Unggah berkas CSV">
+          <h2 class="upload-panel-title">Muat Berkas CSV</h2>
+          <p class="upload-panel-desc">
+            Pilih atau seret hingga lima berkas CSV sekaligus. Seluruh pemrosesan berlangsung lokal
+            di peramban Anda.
+          </p>
+
+          <div
+            id="dropzone"
+            class="dropzone"
+            role="button"
+            tabindex="0"
+            aria-label="Klik atau seret berkas CSV ke area ini"
+          >
+            <strong>Klik untuk memilih atau seret file CSV ke sini</strong>
+            <span>pihps_long_processed, bps_producer_price_long, bps_vs_pihps_2025_province, claims_extracted, verification_results</span>
+          </div>
+          <input id="csvFileInput" type="file" accept=".csv,text/csv" multiple hidden />
+
+          <div class="file-status-list" id="fileStatusList"></div>
+
+          <div class="upload-footer-actions">
+            <button type="button" id="clearDataBtn" class="btn" disabled>Bersihkan Data</button>
+            <a href="#ruang-kerja" class="btn btn-primary" style="text-decoration: none">
+              Buka Dasbor
+            </a>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Main Dashboard Workspace -->
+    <main id="ruang-kerja" class="main-container">
+      <div id="uploadFeedback" class="upload-feedback" role="status" aria-live="polite"></div>
+
+      <!-- 7 Tabs -->
+      <div class="tabs-bar" role="tablist" aria-label="Kategori visualisasi">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="nasional">
+          Tren nasional
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="provinsi">
+          Per provinsi
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="antarwilayah">
+          Antarwilayah
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="heatmap">
+          Heatmap
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="perubahan">
+          Perubahan harga
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="bps-pihps">
+          BPS vs PIHPS 2025
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="berita">
+          Klaim berita
+        </button>
+      </div>
+
+      <!-- Dynamic Active Tab Stage -->
+      <section id="tabStage" aria-live="polite"></section>
+    </main>
+
+    <footer class="site-footer">
+      <span>Atlas Harga Pangan Indonesia · Visualisasi Data CSV Lokal</span>
+      <span>Sumber gambar: Wikimedia Commons (kredit tertera di setiap foto)</span>
+    </footer>
+
+    <script>
+      const PHOTOS = {
+        hero: {
+          url: "https://upload.wikimedia.org/wikipedia/commons/8/88/Jatiluwih_rice_terraces.jpg",
+          credit: "Foto: Imacim · Wikimedia Commons",
+        },
+        beras: {
+          url: "https://upload.wikimedia.org/wikipedia/commons/8/8b/1_Tegalalang_rice_terrace_ubud_bali.jpg",
+          credit: "Foto: chensiyuan · Wikimedia Commons",
+        },
+        bawang: {
+          url: "https://upload.wikimedia.org/wikipedia/commons/9/9d/Bawang_brebes.jpg",
+          credit: "Foto: Blue tooth7 · Wikimedia Commons",
+        },
+        cabai: {
+          url: "https://upload.wikimedia.org/wikipedia/commons/9/90/Cabai_rawit_merah.jpg",
+          credit: "Foto: Raflinoer32 · Wikimedia Commons",
+        },
+        pasar: {
+          url: "https://upload.wikimedia.org/wikipedia/commons/a/a9/Pasar_tradisional.jpg",
+          credit: "Foto: Fauziahnfitriani · Wikimedia Commons",
+        },
+      };
+
+      const DATASET_SPECS = [
+        { key: "pihps", label: "pihps_long_processed.csv" },
+        { key: "bpsProducer", label: "bps_producer_price_long.csv" },
+        { key: "bpsVsPihps", label: "bps_vs_pihps_2025_province.csv" },
+        { key: "claims", label: "claims_extracted.csv" },
+        { key: "verification", label: "verification_results.csv" },
+      ];
+
+      const STATE = {
+        theme: "light",
+        activeTab: "nasional",
+        datasets: {
+          pihps: null,
+          bpsProducer: null,
+          bpsVsPihps: null,
+          claims: null,
+          verification: null,
+        },
+        fileNames: {},
+        controls: {
+          provCommodity: "",
+          provSelected: [],
+          wilayahCommodity: "",
+          wilayahDateIndex: 0,
+          heatmapCommodity: "",
+          momChartType: "box",
+          momLevelFilter: "province",
+          bpsCommodity: "bawang merah",
+          bpsUnitMode: "per_100kg",
+          bpsRegionFilter: "",
+        },
+      };
+
+      const COMMODITY_COLORS = {
+        beras: "#2563EB",
+        "bawang merah": "#EA580C",
+        "cabai rawit merah": "#DC2626",
+        "cabai rawit": "#DC2626",
+      };
+
+      const MULTI_PALETTE = [
+        "#2563EB",
+        "#EA580C",
+        "#DC2626",
+        "#0D9488",
+        "#7C3AED",
+        "#CA8A04",
+        "#0284C7",
+        "#DB2777",
+        "#16A34A",
+        "#9333EA",
+      ];
+
+      function normalizeCommodityKey(name) {
+        return String(name || "").trim().toLowerCase();
+      }
+
+      function getCommodityColor(name) {
+        const key = normalizeCommodityKey(name);
+        if (COMMODITY_COLORS[key]) return COMMODITY_COLORS[key];
+        if (key.includes("beras")) return COMMODITY_COLORS.beras;
+        if (key.includes("bawang")) return COMMODITY_COLORS["bawang merah"];
+        if (key.includes("cabai")) return COMMODITY_COLORS["cabai rawit merah"];
+        return "#2563EB";
+      }
+
+      function getCommodityPhotoKey(name) {
+        const key = normalizeCommodityKey(name);
+        if (key.includes("beras")) return "beras";
+        if (key.includes("bawang")) return "bawang";
+        if (key.includes("cabai")) return "cabai";
+        return "beras";
+      }
+
+      function formatCommodityLabel(name) {
+        const str = String(name || "").trim();
+        if (!str) return "-";
+        return str.charAt(0).toUpperCase() + str.slice(1);
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function parseNullableNumber(raw) {
+        if (raw === null || raw === undefined) return null;
+        const s = String(raw).trim();
+        if (!s) return null;
+        const lower = s.toLowerCase();
+        if (lower === "na" || lower === "nan" || lower === "null" || lower === "none" || lower === "-") {
+          return null;
+        }
+        const cleaned = s.replace(/,/g, "");
+        const num = Number(cleaned);
+        return Number.isFinite(num) ? num : null;
+      }
+
+      function formatNumberID(num, decimals = 0) {
+        if (num === null || num === undefined || !Number.isFinite(num)) return "Tidak ada data";
+        return new Intl.NumberFormat("id-ID", {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals,
+        }).format(num);
+      }
+
+      // Strict RFC-4180 CSV parser (handles BOM, quoted commas, escaped quotes, embedded newlines)
+      function parseCSV(text) {
+        const cleanText = String(text || "").replace(/^\uFEFF/, "");
+        const rows = [];
+        let row = [];
+        let field = "";
+        let inQuotes = false;
+
+        for (let i = 0; i < cleanText.length; i++) {
+          const ch = cleanText[i];
+          const next = cleanText[i + 1];
+
+          if (inQuotes) {
+            if (ch === '"' && next === '"') {
+              field += '"';
+              i++;
+            } else if (ch === '"') {
+              inQuotes = false;
+            } else {
+              field += ch;
+            }
+          } else {
+            if (ch === '"') {
+              inQuotes = true;
+            } else if (ch === ",") {
+              row.push(field);
+              field = "";
+            } else if (ch === "\r" && next === "\n") {
+              row.push(field);
+              rows.push(row);
+              row = [];
+              field = "";
+              i++;
+            } else if (ch === "\n" || ch === "\r") {
+              row.push(field);
+              rows.push(row);
+              row = [];
+              field = "";
+            } else {
+              field += ch;
+            }
+          }
+        }
+
+        if (field.length > 0 || row.length > 0) {
+          row.push(field);
+          rows.push(row);
+        }
+
+        const nonEmptyRows = rows.filter((r) => r.some((cell) => cell.trim() !== ""));
+        if (nonEmptyRows.length === 0) return { headers: [], records: [] };
+
+        const headers = nonEmptyRows[0].map((h) => h.trim());
+        const records = [];
+
+        for (let i = 1; i < nonEmptyRows.length; i++) {
+          const vals = nonEmptyRows[i];
+          const obj = {};
+          for (let c = 0; c < headers.length; c++) {
+            const key = headers[c];
+            if (key) obj[key] = vals[c] !== undefined ? vals[c].trim() : "";
+          }
+          records.push(obj);
+        }
+
+        return { headers, records };
+      }
+
+      function detectDatasetKey(fileName, headers) {
+        const lowerName = String(fileName || "").toLowerCase();
+        const headerSet = new Set(headers.map((h) => h.toLowerCase()));
+
+        if (lowerName.includes("pihps_long")) return "pihps";
+        if (lowerName.includes("bps_producer")) return "bpsProducer";
+        if (lowerName.includes("bps_vs_pihps")) return "bpsVsPihps";
+        if (lowerName.includes("claims_extracted")) return "claims";
+        if (lowerName.includes("verification_results")) return "verification";
+
+        if (headerSet.has("region_level") && headerSet.has("mom_pct") && headerSet.has("price")) {
+          return "pihps";
+        }
+        if (headerSet.has("producer_price") && headerSet.has("producer_price_rp_per_kg_derived")) {
+          return "bpsProducer";
+        }
+        if (headerSet.has("commodity_bps") && headerSet.has("pihps_consumer_price_rp")) {
+          return "bpsVsPihps";
+        }
+        if (headerSet.has("verification_status") || headerSet.has("verdict") || headerSet.has("status_verifikasi")) {
+          return "verification";
+        }
+        if (headerSet.has("claim_type") || headerSet.has("jenis_klaim") || headerSet.has("claim")) {
+          return "claims";
+        }
+        return null;
+      }
+
+      function exportRowsToCSV(filename, columns, rows) {
+        const escapeCell = (val) => {
+          const str = val === null || val === undefined ? "" : String(val);
+          if (/[",\n\r]/.test(str)) {
+            return '"' + str.replace(/"/g, '""') + '"';
+          }
+          return str;
+        };
+        const lines = [
+          columns.map(escapeCell).join(","),
+          ...rows.map((r) => columns.map((col) => escapeCell(r[col])).join(",")),
+        ];
+        const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
+          type: "text/csv;charset=utf-8;",
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      }
+
+      function getPlotlyTheme() {
+        const isDark = STATE.theme === "dark";
+        return {
+          paper_bgcolor: "rgba(0,0,0,0)",
+          plot_bgcolor: isDark ? "#1B1B1F" : "#FFFDF8",
+          fontColor: isDark ? "#F5F3ED" : "#18181B",
+          mutedColor: isDark ? "#9CA3AF" : "#57534E",
+          gridColor: isDark ? "rgba(255,255,255,0.09)" : "rgba(24,24,27,0.09)",
+          emptyGray: isDark ? "#3F3F46" : "#D4D4D8",
+          nationalColor: isDark ? "#F5F3ED" : "#18181B",
+        };
+      }
+
+      function basePlotlyLayout(overrides = {}) {
+        const t = getPlotlyTheme();
+        return {
+          paper_bgcolor: t.paper_bgcolor,
+          plot_bgcolor: t.plot_bgcolor,
+          font: {
+            family: "Inter, -apple-system, sans-serif",
+            color: t.fontColor,
+            size: 12,
+          },
+          margin: { l: 74, r: 28, t: 24, b: 64 },
+          hovermode: "closest",
+          legend: {
+            orientation: "h",
+            y: -0.22,
+            x: 0,
+            font: { size: 12, color: t.fontColor },
+          },
+          xaxis: {
+            gridcolor: t.gridColor,
+            linecolor: t.gridColor,
+            tickfont: { color: t.mutedColor },
+            titlefont: { color: t.fontColor, size: 12 },
+          },
+          yaxis: {
+            gridcolor: t.gridColor,
+            linecolor: t.gridColor,
+            tickfont: { color: t.mutedColor },
+            titlefont: { color: t.fontColor, size: 12 },
+            separatethousands: true,
+          },
+          ...overrides,
+        };
+      }
+
+      const PLOTLY_CONFIG = {
+        responsive: true,
+        displaylogo: false,
+        modeBarButtonsToRemove: ["lasso2d", "select2d", "autoScale2d"],
+      };
+
+      function applyPhotoToElement(imgEl, creditEl, photoObj, altText) {
+        if (!imgEl) return;
+        if (creditEl) {
+          creditEl.textContent = photoObj && photoObj.credit ? photoObj.credit : "";
+          creditEl.style.display = photoObj && photoObj.url && photoObj.credit ? "block" : "none";
+        }
+        if (!photoObj || !photoObj.url) {
+          imgEl.style.display = "none";
+          imgEl.removeAttribute("src");
+          return;
+        }
+        imgEl.alt = altText;
+        imgEl.style.display = "block";
+        imgEl.onerror = () => {
+          imgEl.style.display = "none";
+          if (creditEl) creditEl.style.display = "none";
+        };
+        imgEl.src = photoObj.url;
+      }
+
+      function renderHeroPhoto() {
+        applyPhotoToElement(
+          document.getElementById("heroImg"),
+          document.getElementById("heroCredit"),
+          PHOTOS.hero,
+          "Lanskap sawah terasering Jatiluwih di Bali, Indonesia"
+        );
+      }
+
+      function renderFileStatuses() {
+        const list = document.getElementById("fileStatusList");
+        const clearBtn = document.getElementById("clearDataBtn");
+        let loadedCount = 0;
+
+        list.innerHTML = DATASET_SPECS.map((spec) => {
+          const data = STATE.datasets[spec.key];
+          const isLoaded = data !== null;
+          if (isLoaded) loadedCount++;
+          const rowCount = isLoaded ? data.records.length : 0;
+          const displayName = STATE.fileNames[spec.key] || spec.label;
+          return `
+            <div class="file-status-row">
+              <span class="file-status-name" title="${escapeHtml(displayName)}">${escapeHtml(spec.label)}</span>
+              <span class="file-status-meta ${isLoaded ? "file-status-loaded" : "file-status-missing"}">
+                ${isLoaded ? `${formatNumberID(rowCount)} baris` : "Belum dimuat"}
+              </span>
+            </div>
+          `;
+        }).join("");
+
+        clearBtn.disabled = loadedCount === 0;
+      }
+
+      function initDefaultsFromLoadedData() {
+        const pihps = STATE.datasets.pihps;
+        if (pihps && pihps.records.length > 0) {
+          const commodities = Array.from(
+            new Set(pihps.records.map((r) => r.commodity).filter(Boolean))
+          );
+          if (commodities.length > 0) {
+            if (!STATE.controls.provCommodity || !commodities.includes(STATE.controls.provCommodity)) {
+              STATE.controls.provCommodity = commodities[0];
+            }
+            if (!STATE.controls.wilayahCommodity || !commodities.includes(STATE.controls.wilayahCommodity)) {
+              STATE.controls.wilayahCommodity = commodities[0];
+            }
+            if (!STATE.controls.heatmapCommodity || !commodities.includes(STATE.controls.heatmapCommodity)) {
+              STATE.controls.heatmapCommodity = commodities[0];
+            }
+          }
+
+          const provinces = Array.from(
+            new Set(
+              pihps.records
+                .filter((r) => (r.region_level || "").toLowerCase() === "province" && r.region)
+                .map((r) => r.region)
+            )
+          ).sort((a, b) => a.localeCompare(b, "id"));
+
+          if (STATE.controls.provSelected.length === 0 && provinces.length > 0) {
+            STATE.controls.provSelected = provinces.slice(0, Math.min(4, provinces.length));
+          }
+
+          const dates = Array.from(new Set(pihps.records.map((r) => r.date).filter(Boolean))).sort();
+          if (dates.length > 0) {
+            STATE.controls.wilayahDateIndex = dates.length - 1;
+          }
+        }
+
+        const bps = STATE.datasets.bpsProducer;
+        if (bps && bps.records.length > 0) {
+          const regions = Array.from(new Set(bps.records.map((r) => r.region).filter(Boolean))).sort((a, b) =>
+            a.localeCompare(b, "id")
+          );
+          const nat = regions.find((r) => /^(indonesia|nasional|national)/i.test(r));
+          if (!STATE.controls.bpsRegionFilter && regions.length > 0) {
+            STATE.controls.bpsRegionFilter = nat || regions[0];
+          }
+        }
+      }
+
+      async function handleFiles(fileList) {
+        const files = Array.from(fileList || []).filter((f) => f.name.toLowerCase().endsWith(".csv"));
+        if (files.length === 0) return;
+
+        const feedbackEl = document.getElementById("uploadFeedback");
+        const loadedLabels = [];
+        const unrecognized = [];
+
+        for (const file of files) {
+          const text = await file.text();
+          const parsed = parseCSV(text);
+          const key = detectDatasetKey(file.name, parsed.headers);
+          if (key) {
+            STATE.datasets[key] = parsed;
+            STATE.fileNames[key] = file.name;
+            loadedLabels.push(`${file.name} (${formatNumberID(parsed.records.length)} baris)`);
+          } else {
+            unrecognized.push(file.name);
+          }
+        }
+
+        initDefaultsFromLoadedData();
+        renderFileStatuses();
+
+        const messages = [];
+        if (loadedLabels.length > 0) {
+          messages.push(`Berhasil memuat: ${loadedLabels.join("; ")}.`);
+        }
+        if (unrecognized.length > 0) {
+          messages.push(
+            `Berkas tidak dikenali (pastikan nama file atau kolom sesuai skema PIHPS/BPS/Berita): ${unrecognized.join(", ")}.`
+          );
+        }
+        feedbackEl.textContent = messages.join(" ");
+        feedbackEl.classList.add("visible");
+
+        renderActiveTab();
+      }
+
+      function stripHTML({ photoKey, title, subtitle }) {
+        const photo = PHOTOS[photoKey] || PHOTOS.hero;
+        return `
+          <div class="topic-strip theme-${escapeHtml(photoKey)} fade-in-section is-visible">
+            <img
+              class="strip-photo-img"
+              src="${escapeHtml(photo.url)}"
+              alt="${escapeHtml(title)}"
+              referrerpolicy="no-referrer"
+              onerror="this.style.display='none'; if(this.parentElement.querySelector('.topic-strip-credit')) this.parentElement.querySelector('.topic-strip-credit').style.display='none';"
+            />
+            <div class="topic-strip-scrim" aria-hidden="true"></div>
+            ${
+              photo.url && photo.credit
+                ? `<div class="topic-strip-credit">${escapeHtml(photo.credit)}</div>`
+                : ""
+            }
+            <div class="topic-strip-content">
+              <h2 class="topic-strip-title">${escapeHtml(title)}</h2>
+              <div class="topic-strip-rule" aria-hidden="true"></div>
+              <p class="topic-strip-sub">${escapeHtml(subtitle)}</p>
+            </div>
+          </div>
+        `;
+      }
+
+      function chartCardHTML({ id, title, source, unit, limitation, tall = false, extraHTML = "" }) {
+        return `
+          <article class="chart-card fade-in-section is-visible">
+            <div class="chart-card-head">
+              <h3 class="chart-title">${escapeHtml(title)}</h3>
+              <div class="chart-meta">
+                <span>Sumber: ${escapeHtml(source)}</span>
+                <span aria-hidden="true">·</span>
+                <span>Satuan: ${escapeHtml(unit)}</span>
+              </div>
+            </div>
+            <div id="${escapeHtml(id)}" class="chart-plot ${tall ? "chart-plot-tall" : ""}"></div>
+            ${extraHTML}
+            <p class="chart-limitation"><strong>Catatan keterbatasan:</strong> ${escapeHtml(limitation)}</p>
+          </article>
+        `;
+      }
+
+      function emptyUploadPromptHTML(requiredFile) {
+        return `
+          <div class="empty-state">
+            <h3>Berkas CSV belum dimuat</h3>
+            <p>
+              Unggah berkas <strong>${escapeHtml(requiredFile)}</strong> melalui panel unggah di
+              atas untuk menampilkan visualisasi pada tab ini. Tidak ada data simulasi atau angka
+              buatan yang ditampilkan.
+            </p>
+            <button type="button" class="btn btn-primary" onclick="document.getElementById('csvFileInput').click()">
+              Pilih File CSV
+            </button>
+          </div>
+        `;
+      }
+
+      function renderActiveTab() {
+        const stage = document.getElementById("tabStage");
+        const tab = STATE.activeTab;
+
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+          const isActive = btn.dataset.tab === tab;
+          btn.classList.toggle("active", isActive);
+          btn.setAttribute("aria-selected", isActive ? "true" : "false");
+        });
+
+        if (tab === "nasional") renderTabNasional(stage);
+        else if (tab === "provinsi") renderTabProvinsi(stage);
+        else if (tab === "antarwilayah") renderTabAntarwilayah(stage);
+        else if (tab === "heatmap") renderTabHeatmap(stage);
+        else if (tab === "perubahan") renderTabPerubahan(stage);
+        else if (tab === "bps-pihps") renderTabBpsVsPihps(stage);
+        else if (tab === "berita") renderTabBerita(stage);
+
+        observeReveals();
+      }
+
+      // TAB 1: Tren Nasional
+      function renderTabNasional(stage) {
+        const pihps = STATE.datasets.pihps;
+        const header = stripHTML({
+          photoKey: "beras",
+          title: "Tren Harga Konsumen Agregat Nasional",
+          subtitle:
+            "Pergerakan harga konsumen agregat nasional per komoditas pada tanggal pengamatan bulanan PIHPS beserta penanda titik anomali multi-metode.",
+        });
+
+        if (!pihps || pihps.records.length === 0) {
+          stage.innerHTML = header + emptyUploadPromptHTML("pihps_long_processed.csv");
+          return;
+        }
+
+        const nationalRows = pihps.records
+          .filter((r) => (r.region_level || "").toLowerCase() === "national_aggregate")
+          .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+
+        const allDates = Array.from(new Set(nationalRows.map((r) => r.date).filter(Boolean))).sort();
+        const commodities = Array.from(new Set(nationalRows.map((r) => r.commodity).filter(Boolean)));
+
+        stage.innerHTML =
+          header +
+          `
+            <div class="tab-toolbar">
+              <div class="controls-group">
+                <div class="control-field">
+                  <span class="control-label">Cakupan Tampilan</span>
+                  <span style="font-size:0.875rem;color:var(--text-secondary);">
+                    ${formatNumberID(nationalRows.length)} baris agregat nasional ·
+                    ${formatNumberID(allDates.length)} tanggal pengamatan
+                  </span>
+                </div>
+              </div>
+              <button type="button" id="downloadTabCsvBtn" class="btn btn-primary">
+                Unduh data tampilan (CSV)
+              </button>
+            </div>
+          ` +
+          chartCardHTML({
+            id: "plotNasional",
+            title: "Harga Konsumen Nasional per Komoditas (PIHPS)",
+            source: "PIHPS",
+            unit: "Rp (satuan belum terverifikasi)",
+            limitation:
+              "Setiap titik merepresentasikan satu tanggal pengamatan per bulan (bukan rata-rata bulanan atau harian); nilai kosong ditampilkan sebagai celah tanpa interpolasi dan satuan harga PIHPS belum terverifikasi.",
+          });
+
+        document.getElementById("downloadTabCsvBtn").addEventListener("click", () => {
+          exportRowsToCSV(
+            "tren_nasional_pihps.csv",
+            ["date", "commodity", "region", "price", "region_level", "mom_pct", "n_methods_flagged", "unit_verified"],
+            nationalRows
+          );
+        });
+
+        const traces = [];
+        commodities.forEach((comm) => {
+          const color = getCommodityColor(comm);
+          const byDate = new Map();
+          nationalRows
+            .filter((r) => r.commodity === comm)
+            .forEach((r) => byDate.set(r.date, r));
+
+          const yVals = allDates.map((d) => {
+            const row = byDate.get(d);
+            return row ? parseNullableNumber(row.price) : null;
+          });
+
+          const customData = allDates.map((d) => {
+            const row = byDate.get(d);
+            const flagged = row ? parseNullableNumber(row.n_methods_flagged) : null;
+            const unitVer = row ? row.unit_verified : "-";
+            return [flagged ?? 0, unitVer || "-"];
+          });
+
+          traces.push({
+            type: "scatter",
+            mode: "lines+markers",
+            name: formatCommodityLabel(comm),
+            x: allDates,
+            y: yVals,
+            connectgaps: false,
+            line: { color, width: 2.5 },
+            marker: { color, size: 6 },
+            customdata: customData,
+            hovertemplate:
+              "<b>%{fullData.name}</b><br>Tanggal pengamatan: %{x}<br>Harga: Rp %{y:,.0f} (satuan belum terverifikasi)<br>Metode outlier menandai: %{customdata[0]}<extra></extra>",
+          });
+
+          const flaggedDates = [];
+          const flaggedPrices = [];
+          const flaggedMeta = [];
+          allDates.forEach((d) => {
+            const row = byDate.get(d);
+            if (!row) return;
+            const price = parseNullableNumber(row.price);
+            const flagged = parseNullableNumber(row.n_methods_flagged);
+            if (price !== null && flagged !== null && flagged >= 2) {
+              flaggedDates.push(d);
+              flaggedPrices.push(price);
+              flaggedMeta.push(flagged);
+            }
+          });
+
+          if (flaggedDates.length > 0) {
+            traces.push({
+              type: "scatter",
+              mode: "markers",
+              name: `${formatCommodityLabel(comm)} (n_methods_flagged ≥ 2)`,
+              x: flaggedDates,
+              y: flaggedPrices,
+              customdata: flaggedMeta,
+              marker: {
+                symbol: "circle-open",
+                size: 14,
+                color: color,
+                line: { color: color, width: 2.5 },
+              },
+              hovertemplate:
+                "<b>Titik Ditandai Outlier (≥ 2 metode)</b><br>Komoditas: " +
+                escapeHtml(formatCommodityLabel(comm)) +
+                "<br>Tanggal pengamatan: %{x}<br>Harga: Rp %{y:,.0f}<br>Jumlah metode outlier: %{customdata}<extra></extra>",
+            });
+          }
+        });
+
+        Plotly.newPlot(
+          "plotNasional",
+          traces,
+          basePlotlyLayout({
+            xaxis: { title: "Tanggal Pengamatan", gridcolor: getPlotlyTheme().gridColor },
+            yaxis: {
+              title: "Rp (satuan belum terverifikasi)",
+              gridcolor: getPlotlyTheme().gridColor,
+              separatethousands: true,
+            },
+          }),
+          PLOTLY_CONFIG
+        );
+      }
+
+      // TAB 2: Per Provinsi
+      function renderTabProvinsi(stage) {
+        const pihps = STATE.datasets.pihps;
+        const selectedComm = STATE.controls.provCommodity || "beras";
+        const header = stripHTML({
+          photoKey: getCommodityPhotoKey(selectedComm),
+          title: "Perbandingan Harga Konsumen per Provinsi",
+          subtitle:
+            "Bandingkan dinamika harga beberapa provinsi sekaligus terhadap garis agregat nasional PIHPS sebagai rujukan.",
+        });
+
+        if (!pihps || pihps.records.length === 0) {
+          stage.innerHTML = header + emptyUploadPromptHTML("pihps_long_processed.csv");
+          return;
+        }
+
+        const commodities = Array.from(new Set(pihps.records.map((r) => r.commodity).filter(Boolean)));
+        if (!commodities.includes(STATE.controls.provCommodity) && commodities.length > 0) {
+          STATE.controls.provCommodity = commodities[0];
+        }
+        const activeComm = STATE.controls.provCommodity;
+
+        const provinces = Array.from(
+          new Set(
+            pihps.records
+              .filter(
+                (r) =>
+                  r.commodity === activeComm &&
+                  (r.region_level || "").toLowerCase() === "province" &&
+                  r.region
+              )
+              .map((r) => r.region)
+          )
+        ).sort((a, b) => a.localeCompare(b, "id"));
+
+        STATE.controls.provSelected = STATE.controls.provSelected.filter((p) => provinces.includes(p));
+        if (STATE.controls.provSelected.length === 0 && provinces.length > 0) {
+          STATE.controls.provSelected = provinces.slice(0, Math.min(4, provinces.length));
+        }
+
+        const activeProvs = STATE.controls.provSelected;
+
+        stage.innerHTML =
+          header +
+          `
+            <div class="tab-toolbar">
+              <div class="controls-group" style="width:100%;">
+                <div class="control-field">
+                  <label class="control-label" for="provCommoditySelect">Komoditas</label>
+                  <select id="provCommoditySelect" class="control-select">
+                    ${commodities
+                      .map(
+                        (c) =>
+                          `<option value="${escapeHtml(c)}" ${
+                            c === activeComm ? "selected" : ""
+                          }>${escapeHtml(formatCommodityLabel(c))}</option>`
+                      )
+                      .join("")}
+                  </select>
+                </div>
+
+                <div style="margin-left:auto;">
+                  <button type="button" id="downloadTabCsvBtn" class="btn btn-primary">
+                    Unduh data tampilan (CSV)
+                  </button>
+                </div>
+
+                <div class="province-picker">
+                  <div class="province-picker-head">
+                    <span class="control-label">Pilih Provinsi (${formatNumberID(
+                      activeProvs.length
+                    )} dipilih dari ${formatNumberID(provinces.length)})</span>
+                    <div style="display:flex;gap:8px;">
+                      <button type="button" id="provSelectTopBtn" class="btn" style="min-height:32px;padding:6px 12px;font-size:0.75rem;">
+                        Pilih 5 Pertama
+                      </button>
+                      <button type="button" id="provClearBtn" class="btn" style="min-height:32px;padding:6px 12px;font-size:0.75rem;">
+                        Bersihkan Pilihan
+                      </button>
+                    </div>
+                  </div>
+                  <div class="province-grid" id="provinceCheckboxGrid">
+                    ${provinces
+                      .map(
+                        (prov) => `
+                          <label class="province-checkbox">
+                            <input type="checkbox" value="${escapeHtml(prov)}" ${
+                          activeProvs.includes(prov) ? "checked" : ""
+                        } />
+                            <span>${escapeHtml(prov)}</span>
+                          </label>
+                        `
+                      )
+                      .join("")}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ` +
+          chartCardHTML({
+            id: "plotProvinsi",
+            title: `Harga Konsumen ${formatCommodityLabel(activeComm)} per Provinsi vs Agregat Nasional`,
+            source: "PIHPS",
+            unit: "Rp (satuan belum terverifikasi)",
+            limitation:
+              "Data PIHPS dicatat pada satu tanggal pengamatan per bulan (bukan rata-rata bulanan); celah pada garis menandakan tanggal pengamatan dengan harga kosong dan tidak diinterpolasi.",
+          });
+
+        document.getElementById("provCommoditySelect").addEventListener("change", (e) => {
+          STATE.controls.provCommodity = e.target.value;
+          renderTabProvinsi(stage);
+        });
+
+        document.getElementById("provSelectTopBtn").addEventListener("click", () => {
+          STATE.controls.provSelected = provinces.slice(0, Math.min(5, provinces.length));
+          renderTabProvinsi(stage);
+        });
+
+        document.getElementById("provClearBtn").addEventListener("click", () => {
+          STATE.controls.provSelected = [];
+          renderTabProvinsi(stage);
+        });
+
+        document.querySelectorAll("#provinceCheckboxGrid input[type='checkbox']").forEach((cb) => {
+          cb.addEventListener("change", () => {
+            const checked = Array.from(
+              document.querySelectorAll("#provinceCheckboxGrid input[type='checkbox']:checked")
+            ).map((el) => el.value);
+            STATE.controls.provSelected = checked;
+            drawProvinsiChart();
+          });
+        });
+
+        function getFilteredRows() {
+          return pihps.records
+            .filter(
+              (r) =>
+                r.commodity === activeComm &&
+                ((r.region_level || "").toLowerCase() === "national_aggregate" ||
+                  STATE.controls.provSelected.includes(r.region))
+            )
+            .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+        }
+
+        document.getElementById("downloadTabCsvBtn").addEventListener("click", () => {
+          exportRowsToCSV(
+            `per_provinsi_${activeComm.replace(/\s+/g, "_")}.csv`,
+            ["date", "commodity", "region", "price", "region_level", "mom_pct", "n_methods_flagged", "unit_verified"],
+            getFilteredRows()
+          );
+        });
+
+        function drawProvinsiChart() {
+          const allDates = Array.from(
+            new Set(pihps.records.filter((r) => r.commodity === activeComm).map((r) => r.date).filter(Boolean))
+          ).sort();
+
+          const traces = [];
+          const t = getPlotlyTheme();
+
+          const natMap = new Map();
+          pihps.records
+            .filter(
+              (r) =>
+                r.commodity === activeComm &&
+                (r.region_level || "").toLowerCase() === "national_aggregate"
+            )
+            .forEach((r) => natMap.set(r.date, parseNullableNumber(r.price)));
+
+          traces.push({
+            type: "scatter",
+            mode: "lines",
+            name: "Agregat Nasional (Pembanding)",
+            x: allDates,
+            y: allDates.map((d) => natMap.get(d) ?? null),
+            connectgaps: false,
+            line: { color: t.nationalColor, width: 3, dash: "dash" },
+            hovertemplate:
+              "<b>Agregat Nasional</b><br>Tanggal: %{x}<br>Harga: Rp %{y:,.0f} (satuan belum terverifikasi)<extra></extra>",
+          });
+
+          STATE.controls.provSelected.forEach((prov, idx) => {
+            const provMap = new Map();
+            pihps.records
+              .filter((r) => r.commodity === activeComm && r.region === prov)
+              .forEach((r) => provMap.set(r.date, parseNullableNumber(r.price)));
+
+            const color = MULTI_PALETTE[idx % MULTI_PALETTE.length];
+            traces.push({
+              type: "scatter",
+              mode: "lines+markers",
+              name: prov,
+              x: allDates,
+              y: allDates.map((d) => provMap.get(d) ?? null),
+              connectgaps: false,
+              line: { color, width: 2 },
+              marker: { color, size: 5 },
+              hovertemplate:
+                `<b>${escapeHtml(prov)}</b><br>Tanggal: %{x}<br>Harga: Rp %{y:,.0f} (satuan belum terverifikasi)<extra></extra>`,
+            });
+          });
+
+          Plotly.newPlot(
+            "plotProvinsi",
+            traces,
+            basePlotlyLayout({
+              xaxis: { title: "Tanggal Pengamatan", gridcolor: t.gridColor },
+              yaxis: {
+                title: "Rp (satuan belum terverifikasi)",
+                gridcolor: t.gridColor,
+                separatethousands: true,
+              },
+            }),
+            PLOTLY_CONFIG
+          );
+        }
+
+        drawProvinsiChart();
+      }
+
+      // TAB 3: Antarwilayah (horizontal bar + month slider)
+      function renderTabAntarwilayah(stage) {
+        const pihps = STATE.datasets.pihps;
+        const header = stripHTML({
+          photoKey: "pasar",
+          title: "Disparitas Harga Antarwilayah pada Satu Tanggal Pengamatan",
+          subtitle:
+            "Perbandingan harga konsumen antarprovinsi untuk satu komoditas pada bulan pengamatan yang dipilih melalui penggeser waktu.",
+        });
+
+        if (!pihps || pihps.records.length === 0) {
+          stage.innerHTML = header + emptyUploadPromptHTML("pihps_long_processed.csv");
+          return;
+        }
+
+        const commodities = Array.from(new Set(pihps.records.map((r) => r.commodity).filter(Boolean)));
+        if (!commodities.includes(STATE.controls.wilayahCommodity) && commodities.length > 0) {
+          STATE.controls.wilayahCommodity = commodities[0];
+        }
+        const activeComm = STATE.controls.wilayahCommodity;
+
+        const dates = Array.from(
+          new Set(pihps.records.filter((r) => r.commodity === activeComm).map((r) => r.date).filter(Boolean))
+        ).sort();
+
+        if (dates.length === 0) {
+          stage.innerHTML = header + emptyUploadPromptHTML("pihps_long_processed.csv");
+          return;
+        }
+
+        if (STATE.controls.wilayahDateIndex >= dates.length) {
+          STATE.controls.wilayahDateIndex = dates.length - 1;
+        }
+        const activeDate = dates[STATE.controls.wilayahDateIndex];
+
+        stage.innerHTML =
+          header +
+          `
+            <div class="tab-toolbar">
+              <div class="controls-group">
+                <div class="control-field">
+                  <label class="control-label" for="wilayahCommoditySelect">Komoditas</label>
+                  <select id="wilayahCommoditySelect" class="control-select">
+                    ${commodities
+                      .map(
+                        (c) =>
+                          `<option value="${escapeHtml(c)}" ${
+                            c === activeComm ? "selected" : ""
+                          }>${escapeHtml(formatCommodityLabel(c))}</option>`
+                      )
+                      .join("")}
+                  </select>
+                </div>
+
+                <div class="control-field">
+                  <label class="control-label" for="wilayahDateSlider">
+                    Tanggal Pengamatan: <span id="wilayahDateLabel" class="tabular-nums">${escapeHtml(activeDate)}</span>
+                  </label>
+                  <input
+                    id="wilayahDateSlider"
+                    class="control-range"
+                    type="range"
+                    min="0"
+                    max="${dates.length - 1}"
+                    step="1"
+                    value="${STATE.controls.wilayahDateIndex}"
+                  />
+                </div>
+              </div>
+
+              <button type="button" id="downloadTabCsvBtn" class="btn btn-primary">
+                Unduh data tampilan (CSV)
+              </button>
+            </div>
+          ` +
+          chartCardHTML({
+            id: "plotAntarwilayah",
+            title: `Perbandingan Harga ${formatCommodityLabel(activeComm)} Antarprovinsi (${activeDate})`,
+            source: "PIHPS",
+            unit: "Rp (satuan belum terverifikasi)",
+            tall: true,
+            limitation:
+              "Nilai merupakan satu tanggal pengamatan pada bulan terpilih (bukan rata-rata bulanan); provinsi dengan harga kosong tidak diisi angka nol atau diestimasi dan dicantumkan terpisah di bawah grafik.",
+            extraHTML: `<div id="wilayahMissingBox" style="margin-top:16px;font-size:0.8125rem;color:var(--text-secondary);"></div>`,
+          });
+
+        document.getElementById("wilayahCommoditySelect").addEventListener("change", (e) => {
+          STATE.controls.wilayahCommodity = e.target.value;
+          renderTabAntarwilayah(stage);
+        });
+
+        function getRowsForSelection() {
+          const d = dates[STATE.controls.wilayahDateIndex];
+          return pihps.records.filter(
+            (r) =>
+              r.commodity === activeComm &&
+              r.date === d &&
+              (r.region_level || "").toLowerCase() === "province"
+          );
+        }
+
+        function drawWilayahChart() {
+          const d = dates[STATE.controls.wilayahDateIndex];
+          document.getElementById("wilayahDateLabel").textContent = d;
+          const titleEl = stage.querySelector(".chart-title");
+          if (titleEl) {
+            titleEl.textContent = `Perbandingan Harga ${formatCommodityLabel(activeComm)} Antarprovinsi (${d})`;
+          }
+
+          const rows = getRowsForSelection();
+          const valid = [];
+          const missingRegions = [];
+
+          rows.forEach((r) => {
+            const p = parseNullableNumber(r.price);
+            if (p !== null) valid.push({ region: r.region, price: p });
+            else missingRegions.push(r.region);
+          });
+
+          valid.sort((a, b) => a.price - b.price);
+
+          const natRow = pihps.records.find(
+            (r) =>
+              r.commodity === activeComm &&
+              r.date === d &&
+              (r.region_level || "").toLowerCase() === "national_aggregate"
+          );
+          const natPrice = natRow ? parseNullableNumber(natRow.price) : null;
+
+          const color = getCommodityColor(activeComm);
+          const t = getPlotlyTheme();
+
+          const trace = {
+            type: "bar",
+            orientation: "h",
+            y: valid.map((v) => v.region),
+            x: valid.map((v) => v.price),
+            marker: { color },
+            hovertemplate:
+              "<b>%{y}</b><br>Tanggal: " +
+              escapeHtml(d) +
+              "<br>Harga: Rp %{x:,.0f} (satuan belum terverifikasi)<extra></extra>",
+          };
+
+          const shapes = [];
+          const annotations = [];
+          if (natPrice !== null) {
+            shapes.push({
+              type: "line",
+              x0: natPrice,
+              x1: natPrice,
+              y0: -0.5,
+              y1: Math.max(valid.length - 0.5, 0.5),
+              line: { color: t.nationalColor, width: 2, dash: "dash" },
+            });
+            annotations.push({
+              x: natPrice,
+              y: 1.02,
+              yref: "paper",
+              text: `Agregat Nasional: Rp ${formatNumberID(natPrice)}`,
+              showarrow: false,
+              font: { size: 11, color: t.fontColor },
+            });
+          }
+
+          Plotly.newPlot(
+            "plotAntarwilayah",
+            [trace],
+            basePlotlyLayout({
+              margin: { l: 195, r: 28, t: 36, b: 64 },
+              xaxis: {
+                title: "Rp (satuan belum terverifikasi)",
+                gridcolor: t.gridColor,
+                separatethousands: true,
+              },
+              yaxis: {
+                automargin: true,
+                gridcolor: "transparent",
+                tickfont: { size: 11, color: t.fontColor },
+              },
+              shapes,
+              annotations,
+            }),
+            PLOTLY_CONFIG
+          );
+
+          const missingBox = document.getElementById("wilayahMissingBox");
+          if (missingRegions.length > 0) {
+            missingBox.innerHTML = `<strong>Provinsi tanpa data harga pada ${escapeHtml(d)}:</strong> ${escapeHtml(
+              missingRegions.join(", ")
+            )}.`;
+          } else {
+            missingBox.textContent = `Seluruh provinsi pada berkas memiliki nilai harga untuk tanggal ${d}.`;
+          }
+        }
+
+        document.getElementById("wilayahDateSlider").addEventListener("input", (e) => {
+          STATE.controls.wilayahDateIndex = Number(e.target.value);
+          drawWilayahChart();
+        });
+
+        document.getElementById("downloadTabCsvBtn").addEventListener("click", () => {
+          exportRowsToCSV(
+            `antarwilayah_${activeComm.replace(/\s+/g, "_")}_${dates[STATE.controls.wilayahDateIndex]}.csv`,
+            ["date", "commodity", "region", "price", "region_level", "mom_pct", "n_methods_flagged", "unit_verified"],
+            getRowsForSelection()
+          );
+        });
+
+        drawWilayahChart();
+      }
+
+      // TAB 4: Heatmap Provinsi x Bulan
+      function renderTabHeatmap(stage) {
+        const pihps = STATE.datasets.pihps;
+        const activeComm = STATE.controls.heatmapCommodity || "cabai rawit merah";
+        const header = stripHTML({
+          photoKey: getCommodityPhotoKey(activeComm),
+          title: "Peta Panas Harga Provinsi × Bulan Pengamatan",
+          subtitle:
+            "Matriks harga konsumen lintas provinsi dan waktu per komoditas. Sel berwarna abu-abu menandakan tidak ada data pengamatan.",
+        });
+
+        if (!pihps || pihps.records.length === 0) {
+          stage.innerHTML = header + emptyUploadPromptHTML("pihps_long_processed.csv");
+          return;
+        }
+
+        const commodities = Array.from(new Set(pihps.records.map((r) => r.commodity).filter(Boolean)));
+        if (!commodities.includes(STATE.controls.heatmapCommodity) && commodities.length > 0) {
+          STATE.controls.heatmapCommodity = commodities[0];
+        }
+        const comm = STATE.controls.heatmapCommodity;
+
+        const provRows = pihps.records.filter(
+          (r) => r.commodity === comm && (r.region_level || "").toLowerCase() === "province"
+        );
+        const dates = Array.from(new Set(provRows.map((r) => r.date).filter(Boolean))).sort();
+        const provinces = Array.from(new Set(provRows.map((r) => r.region).filter(Boolean))).sort((a, b) =>
+          b.localeCompare(a, "id")
+        );
+
+        stage.innerHTML =
+          header +
+          `
+            <div class="tab-toolbar">
+              <div class="controls-group">
+                <div class="control-field">
+                  <label class="control-label" for="heatmapCommoditySelect">Komoditas</label>
+                  <select id="heatmapCommoditySelect" class="control-select">
+                    ${commodities
+                      .map(
+                        (c) =>
+                          `<option value="${escapeHtml(c)}" ${
+                            c === comm ? "selected" : ""
+                          }>${escapeHtml(formatCommodityLabel(c))}</option>`
+                      )
+                      .join("")}
+                  </select>
+                </div>
+                <div class="control-field">
+                  <span class="control-label">Keterangan Sel Kosong</span>
+                  <span style="display:inline-flex;align-items:center;gap:8px;font-size:0.875rem;color:var(--text-secondary);min-height:40px;">
+                    <span class="swatch" style="background-color:var(--heatmap-empty);border:1px solid var(--border-strong);"></span>
+                    Sel abu-abu = harga kosong (tidak ada data)
+                  </span>
+                </div>
+              </div>
+              <button type="button" id="downloadTabCsvBtn" class="btn btn-primary">
+                Unduh data tampilan (CSV)
+              </button>
+            </div>
+          ` +
+          chartCardHTML({
+            id: "plotHeatmap",
+            title: `Heatmap Provinsi × Bulan — ${formatCommodityLabel(comm)}`,
+            source: "PIHPS",
+            unit: "Rp (satuan belum terverifikasi)",
+            tall: true,
+            limitation:
+              "Setiap kolom mewakili satu tanggal pengamatan bulanan PIHPS (bukan rata-rata bulan); sel kosong berwarna abu-abu menunjukkan data tidak tersedia dan tidak diinterpolasi.",
+          });
+
+        document.getElementById("heatmapCommoditySelect").addEventListener("change", (e) => {
+          STATE.controls.heatmapCommodity = e.target.value;
+          renderTabHeatmap(stage);
+        });
+
+        document.getElementById("downloadTabCsvBtn").addEventListener("click", () => {
+          exportRowsToCSV(
+            `heatmap_${comm.replace(/\s+/g, "_")}.csv`,
+            ["date", "commodity", "region", "price", "region_level", "mom_pct", "n_methods_flagged", "unit_verified"],
+            provRows
+          );
+        });
+
+        const lookup = new Map();
+        provRows.forEach((r) => lookup.set(`${r.region}__${r.date}`, parseNullableNumber(r.price)));
+
+        const zMatrix = provinces.map((prov) => dates.map((d) => lookup.get(`${prov}__${d}`) ?? null));
+
+        const keyNorm = normalizeCommodityKey(comm);
+        let colorscale = [
+          [0, "#FEF3C7"],
+          [0.5, "#3B82F6"],
+          [1, "#1E3A8A"],
+        ];
+        if (keyNorm.includes("bawang")) {
+          colorscale = [
+            [0, "#FEF3C7"],
+            [0.5, "#F97316"],
+            [1, "#9A3412"],
+          ];
+        } else if (keyNorm.includes("cabai")) {
+          colorscale = [
+            [0, "#FEF3C7"],
+            [0.5, "#EF4444"],
+            [1, "#7F1D1D"],
+          ];
+        }
+
+        const t = getPlotlyTheme();
+        Plotly.newPlot(
+          "plotHeatmap",
+          [
+            {
+              type: "heatmap",
+              x: dates,
+              y: provinces,
+              z: zMatrix,
+              colorscale,
+              xgap: 1.5,
+              ygap: 1.5,
+              hoverongaps: false,
+              colorbar: {
+                title: { text: "Rp (belum terverifikasi)", side: "right", font: { size: 11, color: t.fontColor } },
+                tickfont: { color: t.mutedColor },
+                separatethousands: true,
+              },
+              hovertemplate:
+                "<b>%{y}</b><br>Tanggal: %{x}<br>Harga: Rp %{z:,.0f} (satuan belum terverifikasi)<extra></extra>",
+            },
+          ],
+          basePlotlyLayout({
+            plot_bgcolor: t.emptyGray,
+            margin: { l: 195, r: 40, t: 24, b: 84 },
+            xaxis: {
+              title: "Tanggal Pengamatan",
+              tickangle: -35,
+              gridcolor: "transparent",
+              tickfont: { color: t.mutedColor, size: 11 },
+            },
+            yaxis: {
+              automargin: true,
+              gridcolor: "transparent",
+              tickfont: { color: t.fontColor, size: 11 },
+            },
+          }),
+          PLOTLY_CONFIG
+        );
+      }
+
+      // TAB 5: Perubahan Harga (mom_pct boxplot / histogram)
+      function renderTabPerubahan(stage) {
+        const pihps = STATE.datasets.pihps;
+        const header = stripHTML({
+          photoKey: "bawang",
+          title: "Distribusi Perubahan Harga Bulanan (MoM %)",
+          subtitle:
+            "Sebaran nilai persentase perubahan bulanan (mom_pct) langsung dari kolom CSV per komoditas tanpa perhitungan ulang.",
+        });
+
+        if (!pihps || pihps.records.length === 0) {
+          stage.innerHTML = header + emptyUploadPromptHTML("pihps_long_processed.csv");
+          return;
+        }
+
+        const levelFilter = STATE.controls.momLevelFilter;
+        const chartType = STATE.controls.momChartType;
+
+        const filteredRows = pihps.records.filter((r) => {
+          const val = parseNullableNumber(r.mom_pct);
+          if (val === null) return false;
+          if (levelFilter === "all") return true;
+          return (r.region_level || "").toLowerCase() === levelFilter;
+        });
+
+        const commodities = Array.from(new Set(pihps.records.map((r) => r.commodity).filter(Boolean)));
+
+        stage.innerHTML =
+          header +
+          `
+            <div class="tab-toolbar">
+              <div class="controls-group">
+                <div class="control-field">
+                  <span class="control-label">Jenis Visualisasi</span>
+                  <div class="segmented-group" role="group" aria-label="Pilih boxplot atau histogram">
+                    <button type="button" class="segmented-btn ${chartType === "box" ? "active" : ""}" data-mom-type="box">
+                      Boxplot
+                    </button>
+                    <button type="button" class="segmented-btn ${chartType === "histogram" ? "active" : ""}" data-mom-type="histogram">
+                      Histogram
+                    </button>
+                  </div>
+                </div>
+
+                <div class="control-field">
+                  <label class="control-label" for="momLevelSelect">Cakupan Wilayah</label>
+                  <select id="momLevelSelect" class="control-select">
+                    <option value="province" ${levelFilter === "province" ? "selected" : ""}>Provinsi saja</option>
+                    <option value="national_aggregate" ${levelFilter === "national_aggregate" ? "selected" : ""}>Agregat nasional saja</option>
+                    <option value="all" ${levelFilter === "all" ? "selected" : ""}>Semua baris CSV</option>
+                  </select>
+                </div>
+              </div>
+
+              <button type="button" id="downloadTabCsvBtn" class="btn btn-primary">
+                Unduh data tampilan (CSV)
+              </button>
+            </div>
+          ` +
+          chartCardHTML({
+            id: "plotPerubahan",
+            title: `Distribusi Perubahan Harga (mom_pct) per Komoditas — ${
+              chartType === "box" ? "Boxplot" : "Histogram"
+            }`,
+            source: "PIHPS",
+            unit: "Persen perubahan bulanan (mom_pct dari CSV)",
+            limitation:
+              "Nilai mom_pct diambil apa adanya dari kolom CSV (berasal dari selisih satu tanggal pengamatan antarbulan); baris dengan mom_pct kosong dikecualikan tanpa pengisian ulang.",
+          });
+
+        document.querySelectorAll("[data-mom-type]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            STATE.controls.momChartType = btn.dataset.momType;
+            renderTabPerubahan(stage);
+          });
+        });
+
+        document.getElementById("momLevelSelect").addEventListener("change", (e) => {
+          STATE.controls.momLevelFilter = e.target.value;
+          renderTabPerubahan(stage);
+        });
+
+        document.getElementById("downloadTabCsvBtn").addEventListener("click", () => {
+          exportRowsToCSV(
+            `perubahan_harga_mom_${levelFilter}.csv`,
+            ["date", "commodity", "region", "price", "region_level", "mom_pct", "n_methods_flagged", "unit_verified"],
+            filteredRows
+          );
+        });
+
+        const t = getPlotlyTheme();
+        const traces = commodities.map((comm) => {
+          const rows = filteredRows.filter((r) => r.commodity === comm);
+          const vals = rows.map((r) => parseNullableNumber(r.mom_pct)).filter((v) => v !== null);
+          const color = getCommodityColor(comm);
+
+          if (chartType === "box") {
+            return {
+              type: "box",
+              name: formatCommodityLabel(comm),
+              y: vals,
+              boxpoints: "outliers",
+              marker: { color },
+              line: { color },
+              text: rows.map((r) => `${r.region} (${r.date})`),
+              hovertemplate:
+                "<b>%{fullData.name}</b><br>%{text}<br>mom_pct: %{y:.2f}%<extra></extra>",
+            };
+          }
+          return {
+            type: "histogram",
+            name: formatCommodityLabel(comm),
+            x: vals,
+            opacity: 0.68,
+            marker: { color },
+            hovertemplate:
+              "<b>%{fullData.name}</b><br>Rentang mom_pct: %{x}%<br>Frekuensi: %{y}<extra></extra>",
+          };
+        });
+
+        const layoutOverrides =
+          chartType === "box"
+            ? {
+                xaxis: { title: "Komoditas", gridcolor: "transparent" },
+                yaxis: {
+                  title: "Perubahan Bulanan — mom_pct (%)",
+                  gridcolor: t.gridColor,
+                  zeroline: true,
+                  zerolinecolor: t.mutedColor,
+                },
+              }
+            : {
+                barmode: "overlay",
+                xaxis: { title: "Perubahan Bulanan — mom_pct (%)", gridcolor: t.gridColor },
+                yaxis: { title: "Jumlah Pengamatan", gridcolor: t.gridColor },
+              };
+
+        Plotly.newPlot("plotPerubahan", traces, basePlotlyLayout(layoutOverrides), PLOTLY_CONFIG);
+      }
+
+      // TAB 6: BPS vs PIHPS 2025
+      function renderTabBpsVsPihps(stage) {
+        const bpsProd = STATE.datasets.bpsProducer;
+        const bpsVs = STATE.datasets.bpsVsPihps;
+        const pihps = STATE.datasets.pihps;
+
+        const selectedComm = STATE.controls.bpsCommodity || "bawang merah";
+        const photoKey = selectedComm === "beras" ? "beras" : getCommodityPhotoKey(selectedComm);
+
+        const header = stripHTML({
+          photoKey,
+          title: "Harga Produsen BPS 2025 vs Harga Konsumen PIHPS",
+          subtitle:
+            "Perbandingan dua tingkat harga sebagai seri terpisah: harga produsen (BPS) dan harga konsumen (PIHPS) pada tahun 2025.",
+        });
+
+        if (!bpsProd && !bpsVs) {
+          stage.innerHTML =
+            header +
+            emptyUploadPromptHTML("bps_producer_price_long.csv & bps_vs_pihps_2025_province.csv");
+          return;
+        }
+
+        const commOptions = ["bawang merah", "cabai rawit", "beras"];
+        const unitMode = STATE.controls.bpsUnitMode; // 'per_100kg' | 'per_kg_derived'
+
+        const bpsRegions = bpsProd
+          ? Array.from(
+              new Set(
+                bpsProd.records
+                  .filter((r) => normalizeCommodityKey(r.commodity) === normalizeCommodityKey(selectedComm))
+                  .map((r) => r.region)
+                  .filter(Boolean)
+              )
+            ).sort((a, b) => a.localeCompare(b, "id"))
+          : [];
+
+        const nationalBpsRegion = bpsRegions.find((r) =>
+          /^(indonesia|nasional|national|seluruh\s*indonesia|all\s*province)/i.test(r)
+        );
+        if (bpsRegions.length > 0 && !bpsRegions.includes(STATE.controls.bpsRegionFilter)) {
+          STATE.controls.bpsRegionFilter = nationalBpsRegion || bpsRegions[0];
+        }
+
+        stage.innerHTML =
+          header +
+          `
+            <div class="editorial-notice">
+              <h3 class="editorial-notice-title">Ketersediaan Komoditas di Data BPS 2025</h3>
+              <p>
+                Data harga produsen BPS 2025 hanya mencakup <strong>bawang merah</strong> dan
+                <strong>cabai rawit</strong>. Untuk komoditas <strong>beras</strong>: <strong>tidak tersedia</strong>
+                pada data BPS.
+              </p>
+            </div>
+
+            <div class="tab-toolbar">
+              <div class="controls-group">
+                <div class="control-field">
+                  <label class="control-label" for="bpsCommoditySelect">Komoditas</label>
+                  <select id="bpsCommoditySelect" class="control-select">
+                    ${commOptions
+                      .map(
+                        (c) =>
+                          `<option value="${escapeHtml(c)}" ${
+                            c === selectedComm ? "selected" : ""
+                          }>${escapeHtml(formatCommodityLabel(c))}</option>`
+                      )
+                      .join("")}
+                  </select>
+                </div>
+
+                ${
+                  selectedComm !== "beras"
+                    ? `
+                      <div class="control-field">
+                        <span class="control-label">Satuan Harga Produsen BPS (Grafik Garis)</span>
+                        <div class="segmented-group" role="group">
+                          <button type="button" class="segmented-btn ${
+                            unitMode === "per_100kg" ? "active" : ""
+                          }" data-bps-unit="per_100kg">
+                            Rp/100 kg (Asli)
+                          </button>
+                          <button type="button" class="segmented-btn ${
+                            unitMode === "per_kg_derived" ? "active" : ""
+                          }" data-bps-unit="per_kg_derived">
+                            Rp/kg (Turunan)
+                          </button>
+                        </div>
+                      </div>
+                      ${
+                        bpsRegions.length > 0 && !nationalBpsRegion
+                          ? `
+                            <div class="control-field">
+                              <label class="control-label" for="bpsRegionSelect">Wilayah BPS (tidak ada baris nasional di CSV)</label>
+                              <select id="bpsRegionSelect" class="control-select">
+                                ${bpsRegions
+                                  .map(
+                                    (r) =>
+                                      `<option value="${escapeHtml(r)}" ${
+                                        r === STATE.controls.bpsRegionFilter ? "selected" : ""
+                                      }>${escapeHtml(r)}</option>`
+                                  )
+                                  .join("")}
+                              </select>
+                            </div>
+                          `
+                          : ""
+                      }
+                    `
+                    : ""
+                }
+              </div>
+
+              <button type="button" id="downloadTabCsvBtn" class="btn btn-primary">
+                Unduh data tampilan (CSV)
+              </button>
+            </div>
+          `;
+
+        document.getElementById("bpsCommoditySelect").addEventListener("change", (e) => {
+          STATE.controls.bpsCommodity = e.target.value;
+          renderTabBpsVsPihps(stage);
+        });
+
+        document.querySelectorAll("[data-bps-unit]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            STATE.controls.bpsUnitMode = btn.dataset.bpsUnit;
+            renderTabBpsVsPihps(stage);
+          });
+        });
+
+        const bpsRegSelect = document.getElementById("bpsRegionSelect");
+        if (bpsRegSelect) {
+          bpsRegSelect.addEventListener("change", (e) => {
+            STATE.controls.bpsRegionFilter = e.target.value;
+            renderTabBpsVsPihps(stage);
+          });
+        }
+
+        // Handle Beras explicitly: tidak tersedia
+        if (selectedComm === "beras") {
+          const pihpsBeras2025 = pihps
+            ? pihps.records.filter(
+                (r) =>
+                  normalizeCommodityKey(r.commodity) === "beras" &&
+                  String(r.date || "").startsWith("2025")
+              )
+            : [];
+
+          stage.insertAdjacentHTML(
+            "beforeend",
+            `
+              <div class="empty-state">
+                <h3>Beras: tidak tersedia pada data BPS 2025</h3>
+                <p>
+                  Berkas <code>bps_producer_price_long.csv</code> dan <code>bps_vs_pihps_2025_province.csv</code>
+                  tidak memuat komoditas beras. Grafik perbandingan produsen BPS vs konsumen PIHPS tidak dapat ditampilkan untuk beras.
+                </p>
+              </div>
+            `
+          );
+
+          document.getElementById("downloadTabCsvBtn").addEventListener("click", () => {
+            exportRowsToCSV(
+              "bps_vs_pihps_beras_tidak_tersedia.csv",
+              ["date", "commodity", "region", "price", "region_level", "bps_status"],
+              pihpsBeras2025.map((r) => ({ ...r, bps_status: "tidak tersedia" }))
+            );
+          });
+          return;
+        }
+
+        const pairRows = bpsVs
+          ? bpsVs.records.filter(
+              (r) => normalizeCommodityKey(r.commodity_bps) === normalizeCommodityKey(selectedComm)
+            )
+          : [];
+
+        const bpsUnitLabel =
+          unitMode === "per_100kg" ? "Rp/100 kg" : "Rp/kg (kolom turunan producer_price_rp_per_kg_derived)";
+
+        stage.insertAdjacentHTML(
+          "beforeend",
+          `<div class="chart-grid-2">
+            ${chartCardHTML({
+              id: "plotBpsScatter",
+              title: `Scatter Produsen (BPS) vs Konsumen (PIHPS) — ${formatCommodityLabel(selectedComm)}`,
+              source: "BPS 2025 & PIHPS",
+              unit: "X: Rp/kg (kolom turunan BPS) · Y: Rp (satuan belum terverifikasi PIHPS)",
+              limitation:
+                "Setiap titik adalah pasangan provinsi-bulan 2025 apa adanya; satuan PIHPS belum terverifikasi dan BPS menggunakan kolom turunan Rp/kg.",
+            })}
+            ${chartCardHTML({
+              id: "plotBpsLine",
+              title: `Garis Bulanan 2025 (Dua Seri Terpisah) — ${formatCommodityLabel(selectedComm)}`,
+              source: "BPS 2025 & PIHPS",
+              unit: `PIHPS: Rp (satuan belum terverifikasi) · BPS: ${bpsUnitLabel}`,
+              limitation:
+                "Harga konsumen PIHPS (satu tanggal pengamatan per bulan) dan harga produsen BPS ditampilkan pada dua sumbu Y terpisah agar tidak tercampur; nilai kosong tampil sebagai celah.",
+            })}
+          </div>`
+        );
+
+        document.getElementById("downloadTabCsvBtn").addEventListener("click", () => {
+          if (pairRows.length > 0) {
+            exportRowsToCSV(
+              `bps_vs_pihps_2025_${selectedComm.replace(/\s+/g, "_")}.csv`,
+              [
+                "commodity_bps",
+                "region",
+                "month",
+                "pihps_consumer_price_rp",
+                "bps_producer_price_rp_per_kg_derived",
+                "ratio_pihps_to_bps_derived_per_kg",
+                "caveats",
+              ],
+              pairRows
+            );
+          } else if (bpsProd && bpsProd.records.length > 0) {
+            const prodFiltered = bpsProd.records.filter(
+              (r) => normalizeCommodityKey(r.commodity) === normalizeCommodityKey(selectedComm)
+            );
+            exportRowsToCSV(
+              `bps_producer_2025_${selectedComm.replace(/\s+/g, "_")}.csv`,
+              bpsProd.headers,
+              prodFiltered
+            );
+          }
+        });
+
+        const t = getPlotlyTheme();
+        const commColor = getCommodityColor(selectedComm);
+
+        // Chart 1: Scatter Produsen vs Konsumen
+        if (pairRows.length > 0) {
+          const validPairs = pairRows.filter(
+            (r) =>
+              parseNullableNumber(r.bps_producer_price_rp_per_kg_derived) !== null &&
+              parseNullableNumber(r.pihps_consumer_price_rp) !== null
+          );
+
+          Plotly.newPlot(
+            "plotBpsScatter",
+            [
+              {
+                type: "scatter",
+                mode: "markers",
+                name: formatCommodityLabel(selectedComm),
+                x: validPairs.map((r) => parseNullableNumber(r.bps_producer_price_rp_per_kg_derived)),
+                y: validPairs.map((r) => parseNullableNumber(r.pihps_consumer_price_rp)),
+                marker: { color: commColor, size: 8, opacity: 0.84 },
+                customdata: validPairs.map((r) => [
+                  r.region,
+                  r.month,
+                  r.ratio_pihps_to_bps_derived_per_kg || "-",
+                  r.caveats || "-",
+                ]),
+                hovertemplate:
+                  "<b>%{customdata[0]}</b> (%{customdata[1]})<br>" +
+                  "Produsen BPS (turunan): Rp %{x:,.0f}/kg<br>" +
+                  "Konsumen PIHPS: Rp %{y:,.0f} (satuan belum terverifikasi)<br>" +
+                  "Rasio CSV: %{customdata[2]}<br>" +
+                  "Catatan: %{customdata[3]}<extra></extra>",
+              },
+            ],
+            basePlotlyLayout({
+              xaxis: {
+                title: "Harga Produsen BPS — Rp/kg (kolom turunan)",
+                gridcolor: t.gridColor,
+                separatethousands: true,
+              },
+              yaxis: {
+                title: "Harga Konsumen PIHPS — Rp (satuan belum terverifikasi)",
+                gridcolor: t.gridColor,
+                separatethousands: true,
+              },
+            }),
+            PLOTLY_CONFIG
+          );
+        } else {
+          document.getElementById("plotBpsScatter").innerHTML =
+            `<p style="color:var(--text-muted);padding:32px 0;">Unggah <code>bps_vs_pihps_2025_province.csv</code> untuk menampilkan scatter pasangan provinsi–bulan.</p>`;
+        }
+
+        // Chart 2: Garis Bulanan Nasional 2025 (2 separate series, 2 y-axes)
+        const pihpsMatchKey = selectedComm === "cabai rawit" ? "cabai rawit merah" : selectedComm;
+        const pihps2025Nat = pihps
+          ? pihps.records
+              .filter(
+                (r) =>
+                  (r.region_level || "").toLowerCase() === "national_aggregate" &&
+                  (normalizeCommodityKey(r.commodity) === normalizeCommodityKey(pihpsMatchKey) ||
+                    normalizeCommodityKey(r.commodity) === normalizeCommodityKey(selectedComm)) &&
+                  String(r.date || "").startsWith("2025")
+              )
+              .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+          : [];
+
+        const targetBpsRegion = nationalBpsRegion || STATE.controls.bpsRegionFilter;
+        const bps2025Rows = bpsProd
+          ? bpsProd.records
+              .filter(
+                (r) =>
+                  normalizeCommodityKey(r.commodity) === normalizeCommodityKey(selectedComm) &&
+                  r.region === targetBpsRegion &&
+                  String(r.date || "").startsWith("2025")
+              )
+              .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+          : [];
+
+        const monthSet = new Set();
+        pihps2025Nat.forEach((r) => monthSet.add(String(r.date).slice(0, 7)));
+        bps2025Rows.forEach((r) => monthSet.add(String(r.date).slice(0, 7)));
+        const months = Array.from(monthSet).sort();
+
+        if (months.length === 0) {
+          document.getElementById("plotBpsLine").innerHTML =
+            `<p style="color:var(--text-muted);padding:32px 0;">Tidak ada data tahun 2025 untuk seri bulanan ini.</p>`;
+          return;
+        }
+
+        const pihpsMonthMap = new Map();
+        pihps2025Nat.forEach((r) => pihpsMonthMap.set(String(r.date).slice(0, 7), parseNullableNumber(r.price)));
+
+        const bpsMonthMap = new Map();
+        bps2025Rows.forEach((r) => {
+          const val =
+            unitMode === "per_100kg"
+              ? parseNullableNumber(r.producer_price)
+              : parseNullableNumber(r.producer_price_rp_per_kg_derived);
+          bpsMonthMap.set(String(r.date).slice(0, 7), val);
+        });
+
+        const tracesLine = [
+          {
+            type: "scatter",
+            mode: "lines+markers",
+            name: "PIHPS Konsumen (Agregat Nasional)",
+            x: months,
+            y: months.map((m) => pihpsMonthMap.get(m) ?? null),
+            connectgaps: false,
+            yaxis: "y",
+            line: { color: commColor, width: 2.5 },
+            marker: { color: commColor, size: 7 },
+            hovertemplate:
+              "<b>PIHPS Konsumen Nasional</b><br>Bulan: %{x}<br>Harga: Rp %{y:,.0f} (satuan belum terverifikasi)<extra></extra>",
+          },
+          {
+            type: "scatter",
+            mode: "lines+markers",
+            name: nationalBpsRegion
+              ? `BPS Produsen (${nationalBpsRegion})`
+              : `BPS Produsen (${targetBpsRegion || "Tidak tersedia"})`,
+            x: months,
+            y: months.map((m) => bpsMonthMap.get(m) ?? null),
+            connectgaps: false,
+            yaxis: "y2",
+            line: { color: t.nationalColor, width: 2.5, dash: "dot" },
+            marker: { color: t.nationalColor, size: 7, symbol: "diamond" },
+            hovertemplate:
+              `<b>BPS Produsen (${escapeHtml(targetBpsRegion || "-")})</b><br>Bulan: %{x}<br>Harga: Rp %{y:,.0f} (${escapeHtml(
+                unitMode === "per_100kg" ? "Rp/100 kg" : "Rp/kg turunan"
+              )})<extra></extra>`,
+          },
+        ];
+
+        Plotly.newPlot(
+          "plotBpsLine",
+          tracesLine,
+          basePlotlyLayout({
+            margin: { l: 78, r: 86, t: 24, b: 64 },
+            xaxis: { title: "Bulan (2025)", gridcolor: t.gridColor },
+            yaxis: {
+              title: "PIHPS: Rp (satuan belum terverifikasi)",
+              gridcolor: t.gridColor,
+              separatethousands: true,
+            },
+            yaxis2: {
+              title: `BPS: ${unitMode === "per_100kg" ? "Rp/100 kg" : "Rp/kg (kolom turunan)"}`,
+              overlaying: "y",
+              side: "right",
+              gridcolor: "transparent",
+              tickfont: { color: t.mutedColor },
+              titlefont: { color: t.fontColor, size: 12 },
+              separatethousands: true,
+            },
+          }),
+          PLOTLY_CONFIG
+        );
+      }
+
+      // TAB 7: Klaim Berita
+      function pickColumn(headers, candidates) {
+        const lowerMap = new Map(headers.map((h) => [h.toLowerCase(), h]));
+        for (const cand of candidates) {
+          if (lowerMap.has(cand.toLowerCase())) return lowerMap.get(cand.toLowerCase());
+        }
+        return null;
+      }
+
+      function countByColumn(records, colName) {
+        const map = new Map();
+        records.forEach((r) => {
+          const raw = (r[colName] || "").trim();
+          const label = raw || "(Kosong)";
+          map.set(label, (map.get(label) || 0) + 1);
+        });
+        return Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
+      }
+
+      function renderTabBerita(stage) {
+        const claims = STATE.datasets.claims;
+        const verif = STATE.datasets.verification;
+
+        const header = stripHTML({
+          photoKey: "pasar",
+          title: "Klaim Pemberitaan &amp; Hasil Verifikasi",
+          subtitle:
+            "Distribusi jenis klaim, penyebab yang disebut dalam berita, serta status verifikasi berdasarkan bukti data harga.",
+        });
+
+        const hasClaims = claims && claims.records.length > 0;
+        const hasVerif = verif && verif.records.length > 0;
+
+        if (!hasClaims || !hasVerif) {
+          stage.innerHTML =
+            header +
+            `
+              <div class="empty-state">
+                <h3>Belum ada data berita pada eksekusi ini</h3>
+                <p>
+                  Berkas <code>claims_extracted.csv</code> atau <code>verification_results.csv</code> belum diunggah
+                  atau masih kosong. Unggah kedua berkas tersebut apabila tersedia untuk melihat distribusi klaim dan verifikasi.
+                </p>
+                <button type="button" id="downloadTabCsvBtn" class="btn">
+                  Unduh data tampilan (CSV)
+                </button>
+              </div>
+            `;
+          document.getElementById("downloadTabCsvBtn").addEventListener("click", () => {
+            const rows = hasClaims ? claims.records : hasVerif ? verif.records : [];
+            const cols = hasClaims ? claims.headers : hasVerif ? verif.headers : ["status"];
+            exportRowsToCSV(
+              "klaim_berita_kosong.csv",
+              cols,
+              rows.length > 0 ? rows : [{ status: "Belum ada data berita pada eksekusi ini" }]
+            );
+          });
+          return;
+        }
+
+        const claimTypeCol =
+          pickColumn(claims.headers, ["claim_type", "jenis_klaim", "type", "category", "kategori"]) ||
+          claims.headers[0];
+        const causeCol =
+          pickColumn(claims.headers, ["cause", "penyebab", "driver", "reason", "alasan", "factor"]) ||
+          claims.headers[1] ||
+          claims.headers[0];
+        const statusCol =
+          pickColumn(verif.headers, ["verification_status", "status", "verdict", "status_verifikasi", "result", "label"]) ||
+          verif.headers[0];
+
+        const typeCounts = countByColumn(claims.records, claimTypeCol);
+        const causeCounts = countByColumn(claims.records, causeCol);
+        const statusCounts = countByColumn(verif.records, statusCol);
+
+        stage.innerHTML =
+          header +
+          `
+            <div class="tab-toolbar">
+              <div class="controls-group">
+                <div class="control-field">
+                  <span class="control-label">Ringkasan Berkas Berita</span>
+                  <span style="font-size:0.875rem;color:var(--text-secondary);">
+                    ${formatNumberID(claims.records.length)} klaim · ${formatNumberID(verif.records.length)} hasil verifikasi
+                  </span>
+                </div>
+              </div>
+              <button type="button" id="downloadTabCsvBtn" class="btn btn-primary">
+                Unduh data tampilan (CSV)
+              </button>
+            </div>
+
+            <div class="chart-grid-2">
+              ${chartCardHTML({
+                id: "plotClaimTypes",
+                title: `Distribusi Jenis Klaim (${claimTypeCol})`,
+                source: "claims_extracted.csv",
+                unit: "Jumlah klaim (baris)",
+                limitation:
+                  "Frekuensi dihitung langsung dari kategori apa adanya pada kolom berkas claims_extracted.csv tanpa pengelompokan ulang otomatis.",
+              })}
+              ${chartCardHTML({
+                id: "plotClaimCauses",
+                title: `Distribusi Penyebab (${causeCol})`,
+                source: "claims_extracted.csv",
+                unit: "Jumlah klaim (baris)",
+                limitation:
+                  "Penyebab mencerminkan narasi yang terekstrak dari teks berita pada CSV, bukan pembuktian kausalitas statistik.",
+              })}
+            </div>
+          ` +
+          chartCardHTML({
+            id: "plotVerifStatus",
+            title: `Distribusi Status Verifikasi (${statusCol})`,
+            source: "verification_results.csv",
+            unit: "Jumlah hasil verifikasi (baris)",
+            limitation:
+              "Status verifikasi ditampilkan persis sesuai label pada berkas verification_results.csv; klaim tanpa pasangan bukti tetap tercatat apa adanya.",
+          }) +
+          `
+            <article class="chart-card fade-in-section is-visible">
+              <div class="chart-card-head">
+                <h3 class="chart-title">Cuplikan Tabel Hasil Verifikasi (Maks. 50 Baris Pertama)</h3>
+                <div class="chart-meta">
+                  <span>Sumber: verification_results.csv</span>
+                  <span aria-hidden="true">·</span>
+                  <span>Menampilkan ${formatNumberID(Math.min(50, verif.records.length))} dari ${formatNumberID(verif.records.length)} baris</span>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      ${verif.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${verif.records
+                      .slice(0, 50)
+                      .map(
+                        (row) => `
+                          <tr>
+                            ${verif.headers.map((h) => `<td>${escapeHtml(row[h] || "-")}</td>`).join("")}
+                          </tr>
+                        `
+                      )
+                      .join("")}
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          `;
+
+        document.getElementById("downloadTabCsvBtn").addEventListener("click", () => {
+          exportRowsToCSV("verifikasi_klaim_berita.csv", verif.headers, verif.records);
+        });
+
+        const t = getPlotlyTheme();
+
+        Plotly.newPlot(
+          "plotClaimTypes",
+          [
+            {
+              type: "bar",
+              x: typeCounts.map((d) => d[0]),
+              y: typeCounts.map((d) => d[1]),
+              marker: { color: "#2563EB" },
+              hovertemplate: "<b>%{x}</b><br>Jumlah: %{y} klaim<extra></extra>",
+            },
+          ],
+          basePlotlyLayout({
+            xaxis: { title: claimTypeCol, gridcolor: "transparent" },
+            yaxis: { title: "Jumlah Klaim", gridcolor: t.gridColor },
+          }),
+          PLOTLY_CONFIG
+        );
+
+        Plotly.newPlot(
+          "plotClaimCauses",
+          [
+            {
+              type: "bar",
+              orientation: "h",
+              y: causeCounts.map((d) => d[0]).reverse(),
+              x: causeCounts.map((d) => d[1]).reverse(),
+              marker: { color: "#EA580C" },
+              hovertemplate: "<b>%{y}</b><br>Jumlah: %{x} klaim<extra></extra>",
+            },
+          ],
+          basePlotlyLayout({
+            margin: { l: 170, r: 28, t: 24, b: 64 },
+            xaxis: { title: "Jumlah Klaim", gridcolor: t.gridColor },
+            yaxis: { automargin: true, gridcolor: "transparent" },
+          }),
+          PLOTLY_CONFIG
+        );
+
+        Plotly.newPlot(
+          "plotVerifStatus",
+          [
+            {
+              type: "bar",
+              x: statusCounts.map((d) => d[0]),
+              y: statusCounts.map((d) => d[1]),
+              marker: { color: "#DC2626" },
+              hovertemplate: "<b>%{x}</b><br>Jumlah: %{y} verifikasi<extra></extra>",
+            },
+          ],
+          basePlotlyLayout({
+            xaxis: { title: statusCol, gridcolor: "transparent" },
+            yaxis: { title: "Jumlah Verifikasi", gridcolor: t.gridColor },
+          }),
+          PLOTLY_CONFIG
+        );
+      }
+
+      // Theme & Observers
+      function setTheme(theme) {
+        STATE.theme = theme;
+        document.documentElement.classList.toggle("dark", theme === "dark");
+        const btn = document.getElementById("themeToggleBtn");
+        btn.textContent = theme === "dark" ? "Mode Terang" : "Mode Gelap";
+        renderActiveTab();
+      }
+
+      function observeReveals() {
+        const els = document.querySelectorAll(".fade-in-section");
+        if (!("IntersectionObserver" in window)) {
+          els.forEach((el) => el.classList.add("is-visible"));
+          return;
+        }
+        const observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add("is-visible");
+                observer.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold: 0.06 }
+        );
+        els.forEach((el) => observer.observe(el));
+      }
+
+      // Initialize UI
+      (function init() {
+        renderHeroPhoto();
+        renderFileStatuses();
+
+        const dropzone = document.getElementById("dropzone");
+        const fileInput = document.getElementById("csvFileInput");
+
+        dropzone.addEventListener("click", () => fileInput.click());
+        dropzone.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            fileInput.click();
+          }
+        });
+
+        dropzone.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          dropzone.classList.add("drag-over");
+        });
+        dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag-over"));
+        dropzone.addEventListener("drop", (e) => {
+          e.preventDefault();
+          dropzone.classList.remove("drag-over");
+          handleFiles(e.dataTransfer.files);
+        });
+
+        fileInput.addEventListener("change", (e) => {
+          handleFiles(e.target.files);
+          fileInput.value = "";
+        });
+
+        document.getElementById("clearDataBtn").addEventListener("click", () => {
+          STATE.datasets = { pihps: null, bpsProducer: null, bpsVsPihps: null, claims: null, verification: null };
+          STATE.fileNames = {};
+          STATE.controls.provSelected = [];
+          const fb = document.getElementById("uploadFeedback");
+          fb.textContent = "Seluruh data CSV yang dimuat telah dibersihkan.";
+          fb.classList.add("visible");
+          renderFileStatuses();
+          renderActiveTab();
+        });
+
+        document.getElementById("themeToggleBtn").addEventListener("click", () => {
+          setTheme(STATE.theme === "dark" ? "light" : "dark");
+        });
+
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            STATE.activeTab = btn.dataset.tab;
+            renderActiveTab();
+          });
+        });
+
+        document.querySelectorAll("[data-jump-tab]").forEach((link) => {
+          link.addEventListener("click", () => {
+            STATE.activeTab = link.dataset.jumpTab;
+            renderActiveTab();
+          });
+        });
+
+        renderActiveTab();
+      })();
+    </script>
+  </body>
+</html>

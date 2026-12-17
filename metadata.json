@@ -1,0 +1,6 @@
+{
+  "name": "Atlas Harga Pangan Indonesia",
+  "description": "Dashboard visualisasi editorial harga pangan konsumen (PIHPS), harga produsen (BPS 2025), dan analisis klaim berita berbasis file CSV.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
